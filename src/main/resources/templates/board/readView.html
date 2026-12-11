@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-      layout:decorate="~{layouts/layout1}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{layouts/layout1}">
+
 <head>
     <meta charset="UTF-8">
     <title>게시판</title>
@@ -41,11 +41,11 @@
 
             // 댓글 목록 불러오기 (답글 포함)
             function startReplyList() {
-                var useremail = [[${useremail}]];
+                var useremail = [[${ useremail }]];
                 $.ajax({
                     url: '/board/replyList',
                     type: 'GET',
-                    data: {bno: $('#bno').val()},
+                    data: { bno: $('#bno').val() },
                     success: function (data) {
                         if (data && data.length > 0) {
                             $('.replyList').empty(); // 기존 댓글 목록 초기화
@@ -85,7 +85,7 @@
                                                 </div>
                                                 ${buttons}
                                                 <button type="button" class="replyReplyBtn btn btn-sm btn-primary">답글</button>
-                                                <button type="button" class="replyReplyShow btn btn-sm btn-primary">답글 보이기</button>
+                                                <button type="button" class="replyReplyShow btn btn-sm btn-primary" style="display: ${replyMap[reply.reRno] && replyMap[reply.reRno].length > 0 ? 'inline-block' : 'none'};">답글 보이기</button>
                                                 <div class="reply-reply-section" style="display:none;"></div>
                                             </div>
                                             <ol class="replyReplyList"></ol> <!-- 답글 목록을 담을 요소 -->
@@ -97,8 +97,15 @@
                                     // 해당 댓글의 답글 목록 추가
                                     if (replyMap[reply.reRno]) {
                                         replyMap[reply.reRno].forEach(function (childReply) {
+                                            var childButtons = '';
+                                            if (childReply.reWriter === useremail) {
+                                                childButtons = `
+                                                    <div class="reply-footer">
+                                                        <button type="button" class="replyUpdateBtn btn btn-sm btn-warning">수정</button>
+                                                    </div>`;
+                                            }
                                             var childItem = $(`
-                                                <li class="replyReply" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
+                                                <li class="replyReply" data-rno="${childReply.reRno}" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
                                                     <div class="reply-card" style="background: #f9f9f9; padding: 10px; border-radius: 5px;">
                                                         <div class="reply-header">
                                                             <strong>${childReply.reWriter}</strong>
@@ -107,6 +114,7 @@
                                                         <div class="reply-body">
                                                             <p class="reply-text">${childReply.reContent}</p>
                                                         </div>
+                                                        ${childButtons}
                                                     </div>
                                                 </li>
                                             `);
@@ -138,7 +146,7 @@
             $(document).on('click', '.replyReplyBtn', function () {
                 var $replySection = $(this).siblings('.reply-reply-section');
                 var parentReRno = $(this).closest('li').data('rno');
-                var useremail = [[${useremail}]];
+                var useremail = [[${ useremail }]];
 
                 if ($replySection.is(':empty')) {
                     $replySection.html(`
@@ -172,8 +180,8 @@
                 $.ajax({
                     url: '/board/replyReplyWrite',
                     type: 'post',
-                    data: {parentReRno, reWriter, reContent, bno},
-                    headers: {'X-CSRF-TOKEN': csrfToken},
+                    data: { parentReRno, reWriter, reContent, bno },
+                    headers: { 'X-CSRF-TOKEN': csrfToken },
                     success: function (data) {
                         var groupedData = {};
                         data.forEach(item => {
@@ -191,8 +199,13 @@
                                 var childContainer = $(".replyReplyList");
 
                                 matchedItems.forEach(item => {
+                                    var childButtons = `
+                                        <div class="reply-footer">
+                                            <button type="button" class="replyUpdateBtn btn btn-sm btn-warning">수정</button>
+                                        </div>`;
+
                                     var listItem = $(`
-                                    <li class="replyReply" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
+                                    <li class="replyReply" data-rno="${item.reRno}" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
                                         <div class="reply-card" style="background: #f9f9f9; padding: 10px; border-radius: 5px;">
                                             <div class="reply-header">
                                                 <strong>${item.reWriter}</strong>
@@ -201,6 +214,7 @@
                                             <div class="reply-body">
                                                 <p class="reply-text">${item.reContent}</p>
                                             </div>
+                                            ${childButtons}
                                         </div>
                                     </li>
                                     `);
@@ -330,102 +344,106 @@
         </script>
     </th:block>
 </head>
+
 <body>
-<div layout:fragment="content" id="root">
-    <input type="hidden" name="_csrf" th:value="${_csrf.token}"/>
-    <header>
-        <h1>게시판</h1>
-    </header>
-    <form name="readForm" role="form" method="post">
-        <div th:each="file : ${file}">
-            <input type="hidden" id="fileNo" name="fileNo" th:value="${file.fileNo}"/>
+    <div layout:fragment="content" id="root">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" />
+        <header>
+            <h1>게시판</h1>
+        </header>
+        <form name="readForm" role="form" method="post">
+            <div th:each="file : ${file}">
+                <input type="hidden" id="fileNo" name="fileNo" th:value="${file.fileNo}" />
+            </div>
+            <input type="hidden" id="bno" name="bno" th:value="${read.bno}">
+        </form>
+        <div class="form-group">
+            <label for="title" class="col-sm-2 control-label">제목</label>
+            <input type="text" id="title" name="title" th:value="${read.title}" class="form-control" readonly>
+
         </div>
-        <input type="hidden" id="bno" name="bno" th:value="${read.bno}">
-    </form>
-    <div class="form-group">
-        <label for="title" class="col-sm-2 control-label">제목</label>
-        <input type="text" id="title" name="title" th:value="${read.title}" class="form-control" readonly>
+        <div class="form-group">
+            <label for="content" class="col-sm-2 control-label">내용</label>
+            <textarea id="content" name="content" th:text="${read.content}" class="form-control read-content"
+                readonly />
+        </div>
+        <div class="form-group">
+            <label for="writer" class="col-sm-2 control-label">작성자</label>
+            <input type="text" id="writer" name="writer" th:value="${read.writer}" class="form-control"
+                readonly="readonly" />
+        </div>
+        <div class="form-group">
+            <label for="regDate" class="col-sm-2 control-label">작성날짜</label>
+            <span th:text="${regdate}"></span>
+        </div>
 
-    </div>
-    <div class="form-group">
-        <label for="content" class="col-sm-2 control-label">내용</label>
-        <textarea id="content" name="content" th:text="${read.content}" class="form-control read-content" readonly/>
-    </div>
-    <div class="form-group">
-        <label for="writer" class="col-sm-2 control-label">작성자</label>
-        <input type="text" id="writer" name="writer" th:value="${read.writer}" class="form-control"
-               readonly="readonly"/>
-    </div>
-    <div class="form-group">
-        <label for="regDate" class="col-sm-2 control-label">작성날짜</label>
-        <span th:text="${regdate}"></span>
-    </div>
-
-    <div class="file-list-container">
-        <h3>파일 목록</h3>
-        <th:block th:if="${not #lists.isEmpty(file)}">
-            <ul class="file-list">
-                <th:block th:each="file, iterStat : ${file}" th:if="${file.delGb} == 'N'">
-                    <li>
-                        <a href="#" th:onclick="|fn_fileDown(${file.fileNo}); return false;|"
-                           th:text="${file.orgFileName}"></a>
-                        <span th:text="${file.fileSize} + 'kb'"></span>
-                        <div class="file-preview">
-                            <th:block
+        <div class="file-list-container">
+            <h3>파일 목록</h3>
+            <th:block th:if="${not #lists.isEmpty(file)}">
+                <ul class="file-list">
+                    <th:block th:each="file, iterStat : ${file}" th:if="${file.delGb} == 'N'">
+                        <li>
+                            <a href="#" th:onclick="|fn_fileDown(${file.fileNo}); return false;|"
+                                th:text="${file.orgFileName}"></a>
+                            <span th:text="${file.fileSize} + 'kb'"></span>
+                            <div class="file-preview">
+                                <th:block
                                     th:if="${#strings.endsWith(file.orgFileName, '.jpg') || #strings.endsWith(file.orgFileName, '.png') || #strings.endsWith(file.orgFileName, '.jpeg')}">
-                                <img th:src="@{/boardFile/} + ${file.orgFileName}" alt="이미지 미리보기"
-                                     class="preview-image"/>
-                            </th:block>
-                            <th:block th:if="${#strings.endsWith(file.orgFileName, '.pdf')}">
-                                <iframe th:src="@{/boardFile/} + ${file.savedFileName}" class="preview-pdf"></iframe>
-                            </th:block>
-                        </div>
-                    </li>
-                </th:block>
-            </ul>
-        </th:block>
-        <th:block th:if="${#lists.isEmpty(file)}">
-            <p class="no-files-message">등록된 파일이 없습니다.</p>
-        </th:block>
-    </div>
-
-    <div>
-        <button type="submit" class="update_btn btn btn-warning" th:data-bno="${read.bno}">수정</button>
-        <button type="submit" class="delete_btn btn btn-danger">삭제</button>
-        <button type="submit" class="list_btn btn btn-primary">목록</button>
-    </div>
-
-    <div id="reply" class="reply-section">
-        <ol class="replyList">
-            <!-- Message for no content -->
-        </ol>
-        <p id="noContentMessage" style="display: none;" class="no-content-message">댓글이 없습니다.</p>
-    </div>
-
-    <form class="form-horizontal" id="replyForm">
-        <div id="replyWrite">
-            <div class="form-group">
-                <label for="writer" class="col-sm-2 control-label">댓글 작성자</label>
-                <div class="col-sm-10">
-                    <input type="text" id="reWriter" name="reWriter" readonly th:value="${useremail}"
-                           class="form-control"/>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="content" class="col-sm-2 control-label">댓글 내용</label>
-                <div class="col-sm-10">
-                    <input type="text" id="reContent" name="reContent" class="form-control"/>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <div class="col-sm-offset-2 col-sm-10">
-                    <button type="button" class="replyWriteBtn btn btn-warning">작성</button>
-                </div>
-            </div>
+                                    <img th:src="@{/boardFile/} + ${file.orgFileName}" alt="이미지 미리보기"
+                                        class="preview-image" />
+                                </th:block>
+                                <th:block th:if="${#strings.endsWith(file.orgFileName, '.pdf')}">
+                                    <iframe th:src="@{/boardFile/} + ${file.savedFileName}"
+                                        class="preview-pdf"></iframe>
+                                </th:block>
+                            </div>
+                        </li>
+                    </th:block>
+                </ul>
+            </th:block>
+            <th:block th:if="${#lists.isEmpty(file)}">
+                <p class="no-files-message">등록된 파일이 없습니다.</p>
+            </th:block>
         </div>
-    </form>
-</div>
+
+        <div>
+            <button type="submit" class="update_btn btn btn-warning" th:data-bno="${read.bno}">수정</button>
+            <button type="submit" class="delete_btn btn btn-danger">삭제</button>
+            <button type="submit" class="list_btn btn btn-primary">목록</button>
+        </div>
+
+        <div id="reply" class="reply-section">
+            <ol class="replyList">
+                <!-- Message for no content -->
+            </ol>
+            <p id="noContentMessage" style="display: none;" class="no-content-message">댓글이 없습니다.</p>
+        </div>
+
+        <form class="form-horizontal" id="replyForm">
+            <div id="replyWrite">
+                <div class="form-group">
+                    <label for="writer" class="col-sm-2 control-label">댓글 작성자</label>
+                    <div class="col-sm-10">
+                        <input type="text" id="reWriter" name="reWriter" readonly th:value="${useremail}"
+                            class="form-control" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="content" class="col-sm-2 control-label">댓글 내용</label>
+                    <div class="col-sm-10">
+                        <input type="text" id="reContent" name="reContent" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="col-sm-offset-2 col-sm-10">
+                        <button type="button" class="replyWriteBtn btn btn-warning">작성</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
 </body>
+
 </html>
