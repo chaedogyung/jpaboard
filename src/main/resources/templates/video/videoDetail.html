@@ -34,15 +34,16 @@
      th:data-authenticated="${isAuthenticated}"
      th:data-last-pos="${video.lastPositionSeconds}"
      th:data-use-hls="${useHls}"
-     th:data-hls-url="@{/media/hls/video/{f}/index.m3u8(f=${video.videoUrl})}"
+     th:data-hls-url="@{/media/hls/playlist(st=${streamToken})}"
      id="videoPageRoot">
 
     <div class="yt-watch-grid" id="ytWatchGrid">
         <div>
-            <div class="yt-player-stage">
-                <video id="ott-player" playsinline controls
+            <div class="yt-player-stage" oncontextmenu="return false">
+                <video id="ott-player" playsinline controls controlsList="nodownload" disablePictureInPicture
+                       oncontextmenu="return false"
                        th:poster="@{/media/thumbnail/{f}(f=${video.thumbnailUrl})}">
-                    <source th:if="${!useHls}" th:src="@{/media/video/{f}(f=${video.videoUrl})}" type="video/mp4">
+                    <source th:if="${!useHls}" th:src="@{/media/video/stream(st=${streamToken})}" type="video/mp4">
                     <track th:if="${video.subtitleFilePath != null and !video.subtitleFilePath.isEmpty()}"
                            th:src="@{/media/subtitle/{f}(f=${video.subtitleFilePath})}"
                            kind="subtitles" srclang="ko" label="한국어" default>
