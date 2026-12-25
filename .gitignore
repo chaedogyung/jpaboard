@@ -31,3 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Media uploads & caches (exclude from Git and IDE indexing)
+uploads/
