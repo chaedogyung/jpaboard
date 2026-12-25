@@ -3,11 +3,82 @@
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
 <head>
-    <title>동영상 시청이력</title>
+    <title>시청 기록</title>
 </head>
 <body>
-<div layout:fragment="content">
-    동영상 시청이력
+<div layout:fragment="content" class="ott-container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h1 style="font-size:1.8rem; font-weight:900; margin:0 0 6px;">시청 기록</h1>
+            <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;">최근 시청한 콘텐츠를 이어서 감상할 수 있습니다.</p>
+        </div>
+        <button th:if="${histories != null and !histories.isEmpty()}"
+                type="button" id="clearHistoryBtn" class="ott-btn ott-btn-danger">
+            전체 기록 삭제
+        </button>
+    </div>
+
+    <div th:if="${histories == null or histories.isEmpty()}" class="ott-panel" style="text-align:center; padding:60px;">
+        <p style="color:var(--text-secondary); margin-bottom:16px;">아직 시청한 콘텐츠가 없습니다.</p>
+        <a href="/user/video/list" class="ott-btn ott-btn-primary">지금 감상 시작하기</a>
+    </div>
+
+    <div th:if="${histories != null and !histories.isEmpty()}" class="ott-grid">
+        <div th:each="h : ${histories}" class="ott-card">
+            <a href="#"
+               th:data-token="${@idCipher.encryptId(h.video_id.videoId)}"
+               onclick="return ottPost('/user/video/watch', {token: this.dataset.token})">
+                <div class="ott-card-thumb">
+                    <img th:src="@{/media/thumbnail/{f}(f=${h.video_id.thumbnail_url})}" alt="">
+                    <div class="ott-card-overlay">
+                        <div class="ott-play-circle">&#9654;</div>
+                    </div>
+                    <span class="ott-card-quality"
+                          th:text="${h.is_completed == 'Y'} ? '시청 완료' : (${h.progressPercent} + '% 시청')">50%</span>
+                </div>
+            </a>
+            <div class="ott-progress-track">
+                <div class="ott-progress-fill" th:style="'width:' + ${h.progressPercent} + '%'"></div>
+            </div>
+            <div class="ott-card-body">
+                <h3 class="ott-card-title" th:text="${h.video_id.title}">제목</h3>
+                <div class="ott-card-meta" style="justify-content:space-between;">
+                    <span th:text="${#dates.format(h.viewed_at, 'yyyy.MM.dd HH:mm')}">2026.01.01</span>
+                    <button type="button" class="ott-btn ott-btn-danger remove-history-btn"
+                            style="padding:3px 10px; font-size:0.74rem;"
+                            th:data-token="${@idCipher.encryptId(h.video_id.videoId)}">삭제</button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+<th:block layout:fragment="script">
+    <script>
+        const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+        document.querySelectorAll('.remove-history-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                fetch('/api/history/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token: btn.dataset.token})
+                }).then(() => location.reload());
+            });
+        });
+
+        const clearBtn = document.getElementById('clearHistoryBtn');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                if (!confirm('모든 시청 기록을 삭제하시겠습니까?')) return;
+                fetch('/api/history/clear', {
+                    method: 'POST',
+                    headers: {[csrfHeader]: csrfToken}
+                }).then(() => location.reload());
+            });
+        }
+    </script>
+</th:block>
 </body>
 </html>
