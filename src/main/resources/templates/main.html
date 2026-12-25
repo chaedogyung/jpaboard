@@ -2,15 +2,192 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
-
 <head>
-    <title>Main Page</title></head>
-
+    <title>홈</title>
+</head>
 <body>
 <div layout:fragment="content">
-    <h1>Welcome to the OTT Platform</h1>
-    <p>Enjoy your favorite shows and movies anytime, anywhere.</p>
-</div>
-</body>
 
+    <!-- 메인 페이지 진입 화면: 대표작 히어로 배너 캐러셀 -->
+    <section class="hero-slider" th:if="${featuredVideos != null and !featuredVideos.isEmpty()}">
+        <div th:each="hero, stat : ${featuredVideos}"
+             class="hero-slide"
+             th:classappend="${stat.index == 0} ? ' active'"
+             th:data-index="${stat.index}">
+            <img class="hero-backdrop"
+                 th:src="@{/media/thumbnail/{f}(f=${hero.thumbnail_url})}"
+                 alt="">
+            <div class="hero-scrim"></div>
+            <div class="hero-content">
+                <div class="hero-meta-badges">
+                    <span class="ott-badge ott-badge-accent">FEATURED</span>
+                    <span class="ott-badge" th:text="${hero.genre}">SF</span>
+                    <span class="ott-badge" th:text="${hero.age_rating}">15+</span>
+                    <span class="ott-badge ott-badge-gold" th:text="${hero.videoQuality}">4K UHD</span>
+                    <span class="ott-badge" th:if="${hero.duration != null}" th:text="${hero.duration + '분'}">120분</span>
+                </div>
+                <h1 class="hero-title" th:text="${hero.title}">대표 콘텐츠</h1>
+                <p class="hero-desc" th:text="${hero.description}">시놉시스</p>
+                <div class="hero-actions">
+                    <a href="#" class="ott-btn ott-btn-primary" style="padding:12px 26px; font-size:1rem;"
+                       th:data-token="${@idCipher.encryptId(hero.videoId)}"
+                       onclick="return ottPost('/user/video/watch', {token: this.dataset.token})">
+                        &#9654; 지금 재생
+                    </a>
+                    <a href="#" class="ott-btn ott-btn-secondary" style="padding:12px 22px; font-size:1rem;"
+                       th:data-token="${@idCipher.encryptId(hero.videoId)}"
+                       onclick="return ottPost('/user/video/watch', {token: this.dataset.token})">
+                        상세 정보
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="hero-dots" th:if="${featuredVideos.size() > 1}">
+            <button type="button"
+                    th:each="hero, stat : ${featuredVideos}"
+                    class="hero-dot"
+                    th:classappend="${stat.index == 0} ? ' active'"
+                    th:data-slide="${stat.index}"
+                    aria-label="배너 전환"></button>
+        </div>
+    </section>
+
+    <div class="ott-container">
+        <!-- Quick Genre Pills -->
+        <div class="filter-pills" style="margin-bottom:32px;" th:if="${genres != null and !genres.isEmpty()}">
+            <a href="/user/video/list" class="filter-pill active">전체</a>
+            <a th:each="g : ${genres}"
+               href="#"
+               th:data-genre="${g.genrename}"
+               onclick="return ottPost('/user/video/list', {genre: this.dataset.genre})"
+               th:text="${g.genrename}"
+               class="filter-pill">장르</a>
+        </div>
+
+        <!-- Continue Watching Row -->
+        <section class="ott-section" th:if="${continueWatching != null and !continueWatching.isEmpty()}">
+            <div class="ott-section-header">
+                <h2 class="ott-section-title">&#9654; 시청 중인 콘텐츠 (이어보기)</h2>
+                <a href="/like/video/history" class="ott-section-link">전체 보기 &rarr;</a>
+            </div>
+            <div class="ott-row">
+                <a th:each="h : ${continueWatching}"
+                   href="#"
+                   th:data-token="${@idCipher.encryptId(h.video_id.videoId)}"
+                   onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+                   class="ott-card">
+                    <div class="ott-card-thumb">
+                        <img th:src="@{/media/thumbnail/{f}(f=${h.video_id.thumbnail_url})}" alt="">
+                        <div class="ott-card-overlay">
+                            <div class="ott-play-circle">&#9654;</div>
+                        </div>
+                        <span class="ott-card-quality" th:text="${h.progressPercent + '% 시청'}">45% 시청</span>
+                    </div>
+                    <div class="ott-progress-track">
+                        <div class="ott-progress-fill" th:style="'width:' + ${h.progressPercent} + '%'"></div>
+                    </div>
+                    <div class="ott-card-body">
+                        <h3 class="ott-card-title" th:text="${h.video_id.title}">제목</h3>
+                        <div class="ott-card-meta">
+                            <span th:text="${h.video_id.genre}">장르</span>
+                            <span>&middot;</span>
+                            <span th:text="${h.video_id.duration + '분'}">120분</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- TOP 10 Trending -->
+        <section class="ott-section" th:if="${trendingVideos != null and !trendingVideos.isEmpty()}">
+            <div class="ott-section-header">
+                <h2 class="ott-section-title">&#128293; 지금 뜨는 인기 TOP 10</h2>
+                <a href="#" onclick="return ottPost('/user/video/list', {sort:'popular'})" class="ott-section-link">인기순 전체보기 &rarr;</a>
+            </div>
+            <div class="ott-row">
+                <a th:each="v, stat : ${trendingVideos}"
+                   href="#"
+                   th:data-token="${@idCipher.encryptId(v.videoId)}"
+                   onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+                   class="ott-card">
+                    <div class="ott-card-thumb">
+                        <img th:src="@{/media/thumbnail/{f}(f=${v.thumbnail_url})}" alt="">
+                        <div class="ott-card-overlay">
+                            <div class="ott-play-circle">&#9654;</div>
+                        </div>
+                        <span class="ott-card-quality" th:text="${v.videoQuality}">4K</span>
+                        <span class="ott-rank-badge" th:text="${stat.index + 1}">1</span>
+                        <span class="ott-card-duration" th:if="${v.duration != null}" th:text="${v.duration + '분'}">120분</span>
+                    </div>
+                    <div class="ott-card-body">
+                        <h3 class="ott-card-title" th:text="${v.title}">제목</h3>
+                        <div class="ott-card-meta">
+                            <span th:text="${v.genre}">장르</span>
+                            <span>&middot;</span>
+                            <span th:text="${v.age_rating}">15+</span>
+                            <span>&middot;</span>
+                            <span th:text="'조회 ' + ${v.viewCount}">조회 100</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+        <!-- Genre Rows -->
+        <section class="ott-section" th:each="entry : ${genreGroups}">
+            <div class="ott-section-header">
+                <h2 class="ott-section-title" th:text="${entry.key} + ' 추천작'">장르</h2>
+                <a href="#" th:data-genre="${entry.key}"
+                   onclick="return ottPost('/user/video/list', {genre: this.dataset.genre})"
+                   class="ott-section-link">더 보기 &rarr;</a>
+            </div>
+            <div class="ott-row">
+                <a th:each="v : ${entry.value}"
+                   href="#"
+                   th:data-token="${@idCipher.encryptId(v.videoId)}"
+                   onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+                   class="ott-card">
+                    <div class="ott-card-thumb">
+                        <img th:src="@{/media/thumbnail/{f}(f=${v.thumbnail_url})}" alt="">
+                        <div class="ott-card-overlay">
+                            <div class="ott-play-circle">&#9654;</div>
+                        </div>
+                        <span class="ott-card-quality" th:text="${v.videoQuality}">FHD</span>
+                        <span class="ott-card-duration" th:if="${v.duration != null}" th:text="${v.duration + '분'}">100분</span>
+                    </div>
+                    <div class="ott-card-body">
+                        <h3 class="ott-card-title" th:text="${v.title}">제목</h3>
+                        <div class="ott-card-meta">
+                            <span th:text="${v.contentType == 'SERIES' ? '시리즈' : '영화'}">영화</span>
+                            <span>&middot;</span>
+                            <span th:text="${v.age_rating}">12+</span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </section>
+    </div>
+</div>
+
+<th:block layout:fragment="script">
+    <script>
+        (function () {
+            const slides = document.querySelectorAll('.hero-slide');
+            const dots = document.querySelectorAll('.hero-dot');
+            if (slides.length <= 1) return;
+            let idx = 0;
+
+            function show(n) {
+                idx = (n + slides.length) % slides.length;
+                slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+                dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+            }
+
+            dots.forEach(d => d.addEventListener('click', () => show(parseInt(d.dataset.slide, 10))));
+            setInterval(() => show(idx + 1), 6000);
+        })();
+    </script>
+</th:block>
+</body>
 </html>
