@@ -1,10 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<div class="footer" th:fragment="footer">
-    <footer class="page-footer font-small cyan darken-3">
-        <div class="footer-copyright text-center py-3">
-            OTT Project WebSite
+<footer th:fragment="footer" class="ott-footer">
+    <div class="ott-footer-inner">
+        <div>
+            <strong style="color:#fff;">NOVA OTT</strong> &copy; 2026. All rights reserved.
+            <div style="margin-top:4px; font-size:0.8rem;">고화질 스트리밍, 이어보기, 찜 목록, 커뮤니티를 한곳에서 즐기세요.</div>
         </div>
-    </footer>
-</div>
+        <div style="display:flex; gap:18px;">
+            <a href="/user/video/list">전체 콘텐츠</a>
+            <a href="/board/boardList">커뮤니티</a>
+            <a href="/like/customer/center">고객센터</a>
+        </div>
+    </div>
+</footer>
 </html>
