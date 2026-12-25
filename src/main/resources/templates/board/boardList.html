@@ -1,102 +1,78 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-      layout:decorate="~{OttLayouts/layout1}">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      layout:decorate="~{layouts/layout1}">
 <head>
-    <meta charset="UTF-8">
-    <title>게시판</title>
-    <!-- CSS -->
-    <link rel="stylesheet" th:href="@{/css/board/boardList.css}">
-    <th:block layout:fragment="script">
-        <script th:inline="javascript">
-            $(document).ready(function() {
-                //셀렉트 태그 값이 변경될 때마다 실행
-                $('select[name="searchType"]').on('change', function() {
-                    var selectedValue = $(this).val();//선택된 value 값을 가져옴
-                    $('#keywordInput').attr('name', selectedValue);//인풋태그의 네임 속성 변경
-                })
-
-                $('select[name="searchType"] option[value="fullSearch"]').prop('selected', true);
-                $('#keywordInput').attr('name', "fullSearch");//인풋태그의 네임 속성 변경
-
-            })
-
-        </script>
-    </th:block>
+    <title>커뮤니티 게시판</title>
 </head>
-
 <body>
-<div layout:fragment="content">
-    <h4>게시판</h4>
-    <br>
-    <form method="get" role="form" th:action="@{/board/boardList}">
-        <table class="table table-hover">
-            <tr>
-                <th>번호</th>
-                <th>제목</th>
-                <th>작성자</th>
-                <th>등록일</th>
-                <th>조회수</th>
-            </tr>
-
-            <tr th:each="item : ${list}">
-                <td th:text="${item.bno}"></td>
-                <td>
-                    <a th:href="@{readView(bno=${item.bno})}">
-                        <span th:text="${item.title}"></span>
-                    </a>
-                </td>
-                <td th:text="${item.writer}"></td>
-                <td th:text="${item.regDate}"></td>
-                <td th:text="${item.hit}"></td>
-            </tr>
-        </table>
-
-        <div class="search">
-            <!-- 드롭다운 메뉴 -->
-            <label>
-                <select name="searchType" class="form-control">
-                    <option value="fullSearch">전체</option>
-                    <option value="title">제목</option>
-                    <option value="content">내용</option>
-                    <option value="writer">작성자</option>
-                </select>
-            </label>
-
-            <!-- 검색 입력창과 버튼 -->
-            <div class="input-group">
-                <label for="keywordInput" style="display: none;">검색</label>
-                <input type="text" name="keyword" id="keywordInput" class="form-control"/>
-                <span class="input-group-btn">
-                    <button type="submit" class="btn btn-default">검색</button>
-                </span>
-            </div>
+<div layout:fragment="content" class="ott-container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h1 style="font-size:1.8rem; font-weight:900; margin:0 0 6px;">커뮤니티 게시판</h1>
+            <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;">작품 추천, 감상 후기, 자유로운 이야기를 나누어보세요.</p>
         </div>
-    </form>
+        <a sec:authorize="isAuthenticated()" href="/board/writeView" class="ott-btn ott-btn-primary">+ 글쓰기</a>
+    </div>
 
-    <!-- Pagination -->
-    <nav aria-label="Page navigation">
-        <ul class="pagination justify-content-center">
-            <!-- Previous Button -->
-            <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-                <a class="page-link" th:href="@{/board/boardList(page=${currentPage - 1})}" aria-label="Previous">
-                    <span aria-hidden="true">&laquo;</span>
-                </a>
-            </li>
+    <div class="ott-panel">
+        <form method="post" th:action="@{/board/boardList}" style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+            <input type="text" name="fullSearch" class="ott-input" style="max-width:340px;"
+                   th:value="${searchDto != null ? searchDto.fullSearch : ''}"
+                   placeholder="제목, 내용, 작성자로 검색...">
+            <button type="submit" class="ott-btn ott-btn-secondary">검색</button>
+        </form>
 
-            <!-- Page Numbers -->
-            <li class="page-item" th:each="i : ${#numbers.sequence(startPage, endPage)}"
-                th:classappend="${i == currentPage} ? 'active'">
-                <a class="page-link" th:href="@{/board/boardList(page=${i})}" th:text="${i + 1}"></a>
-            </li>
+        <div style="overflow-x:auto;">
+            <table class="ott-table">
+                <thead>
+                <tr>
+                    <th style="width:80px;">번호</th>
+                    <th>제목</th>
+                    <th style="width:150px;">작성자</th>
+                    <th style="width:160px;">등록일</th>
+                    <th style="width:90px;">조회수</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${list == null or list.isEmpty()}">
+                    <td colspan="5" style="text-align:center; color:var(--text-muted); padding:32px;">등록된 게시글이 없습니다.</td>
+                </tr>
+                <tr th:each="item, stat : ${list}">
+                    <td th:text="${stat.index + 1}">1</td>
+                    <td>
+                        <a href="#" style="font-weight:700; color:#fff;"
+                           th:data-token="${@idCipher.encryptId(item.bno)}"
+                           onclick="return ottPost('/board/readView', {token: this.dataset.token})"
+                           th:text="${item.title}">제목</a>
+                    </td>
+                    <td th:text="${item.writer}">작성자</td>
+                    <td style="color:var(--text-secondary);"
+                        th:text="${item.regDate != null ? #temporals.format(item.regDate, 'yyyy.MM.dd HH:mm') : '-'}">2026.01.01</td>
+                    <td th:text="${item.hit}">0</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
 
-            <!-- Next Button -->
-            <li class="page-item" th:classappend="${currentPage >= totalPages - 1} ? 'disabled'">
-                <a class="page-link" th:href="@{/board/boardList(page=${currentPage + 1})}" aria-label="Next">
-                    <span aria-hidden="true">&raquo;</span>
-                </a>
-            </li>
-        </ul>
-    </nav>
+        <nav th:if="${totalPages > 1}" style="margin-top:22px; display:flex; justify-content:center; gap:6px;">
+            <a th:if="${currentPage > 0}" href="#"
+               th:data-page="${currentPage - 1}"
+               onclick="return ottPost('/board/boardList', {page: this.dataset.page})"
+               class="filter-pill">&laquo;</a>
+            <a th:each="i : ${#numbers.sequence(startPage, endPage)}" href="#"
+               th:data-page="${i}"
+               onclick="return ottPost('/board/boardList', {page: this.dataset.page})"
+               th:text="${i + 1}"
+               class="filter-pill"
+               th:classappend="${i == currentPage} ? ' active'">1</a>
+            <a th:if="${currentPage < totalPages - 1}" href="#"
+               th:data-page="${currentPage + 1}"
+               onclick="return ottPost('/board/boardList', {page: this.dataset.page})"
+               class="filter-pill">&raquo;</a>
+        </nav>
+    </div>
 </div>
 </body>
 </html>
