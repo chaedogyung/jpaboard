@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/layout1}">
+<head>
+    <title>내 프로필</title>
+</head>
+<body>
+<div layout:fragment="content" class="ott-container" style="max-width:1000px;">
+    <div class="ott-panel" style="margin-bottom:28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
+        <div>
+            <span class="ott-badge ott-badge-accent" th:text="${member.role}">USER</span>
+            <h1 style="font-size:1.9rem; font-weight:900; margin:10px 0 4px;" th:text="${member.username}">사용자</h1>
+            <p style="margin:0; color:var(--text-secondary);" th:text="${member.useremail}"></p>
+        </div>
+        <div style="display:flex; gap:14px; flex-wrap:wrap;">
+            <a href="/like/video/favoriteVideo" class="ott-panel" style="padding:16px 24px; text-align:center; min-width:120px;">
+                <div style="font-size:1.6rem; font-weight:900; color:var(--accent);" th:text="${watchlistCount}">0</div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">찜한 콘텐츠</div>
+            </a>
+            <a href="/like/video/favoriteVideo" class="ott-panel" style="padding:16px 24px; text-align:center; min-width:120px;">
+                <div style="font-size:1.6rem; font-weight:900; color:#fb7185;" th:text="${likedCount}">0</div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">좋아요</div>
+            </a>
+            <a href="/like/video/history" class="ott-panel" style="padding:16px 24px; text-align:center; min-width:120px;">
+                <div style="font-size:1.6rem; font-weight:900; color:#38bdf8;" th:text="${historyCount}">0</div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">시청 기록</div>
+            </a>
+        </div>
+    </div>
+
+    <section class="ott-section" th:if="${recentHistory != null and !recentHistory.isEmpty()}">
+        <div class="ott-section-header">
+            <h2 class="ott-section-title">최근 시청한 작품</h2>
+            <a href="/like/video/history" class="ott-section-link">전체 시청 기록 &rarr;</a>
+        </div>
+        <div class="ott-grid">
+            <a th:each="h : ${recentHistory}" href="#"
+               th:data-token="${@idCipher.encryptId(h.video_id.videoId)}"
+               onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+               class="ott-card">
+                <div class="ott-card-thumb">
+                    <img th:src="@{/media/thumbnail/{f}(f=${h.video_id.thumbnail_url})}" alt="">
+                    <span class="ott-card-quality" th:text="${h.progressPercent + '% 시청'}">50%</span>
+                </div>
+                <div class="ott-progress-track">
+                    <div class="ott-progress-fill" th:style="'width:' + ${h.progressPercent} + '%'"></div>
+                </div>
+                <div class="ott-card-body">
+                    <h3 class="ott-card-title" th:text="${h.video_id.title}">제목</h3>
+                </div>
+            </a>
+        </div>
+    </section>
+</div>
+</body>
+</html>
