@@ -1,8 +1,8 @@
 package com.jpaboard.entity;
 
-import lombok.*;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.*;
 
 import java.sql.Timestamp;
 import java.util.Date;
@@ -13,51 +13,101 @@ import java.util.List;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public
-class Videos {
+public class Videos {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "VIDEO_ID")
-    private Long videoId; // 비디오 ID (자동 증가, 고유 키)
+    private Long videoId;
 
-    @Column(name = "TITLE", nullable = false)
-    private String title; // 비디오 제목
+    @Column(name = "TITLE", nullable = false, length = 200)
+    private String title;
 
-    @Column(name = "DESCRIPTION", columnDefinition = "CLOB")
-    private String description; // 비디오 설명 (긴 텍스트)
+    @Column(name = "DESCRIPTION", length = 4000)
+    private String description;
 
-    @Column(name = "GENRE")
-    private String genre; // 장르 (예: 액션, 드라마 등)
+    @Column(name = "GENRE", length = 100)
+    private String genre;
+
+    @Column(name = "CONTENT_TYPE", length = 50)
+    private String contentType = "MOVIE";
+
+    @Column(name = "DIRECTOR", length = 100)
+    private String director;
+
+    @Column(name = "CAST_MEMBERS", length = 300)
+    private String castMembers;
+
+    @Column(name = "VIDEO_QUALITY", length = 30)
+    private String videoQuality = "FHD 1080p";
 
     @Column(name = "RELEASE_DATE")
-    private Date release_date; // 출시일
+    private Date release_date;
 
     @Column(name = "DURATION")
-    private Integer duration; // 영상 길이 (분 단위)
+    private Integer duration;
 
-    @Column(name = "LANGUAGE")
-    private String language; // 언어 (예: 한국어, 영어)
+    @Column(name = "LANGUAGE", length = 50)
+    private String language;
 
-    @Column(name = "AGE_RATING")
-    private String age_rating; // 연령 등급 (예: PG-13, R 등)
+    @Column(name = "AGE_RATING", length = 30)
+    private String age_rating;
 
-    @Column(name = "THUMBNAIL_URL")
-    private String thumbnail_url; // 썸네일 이미지 URL
+    @Column(name = "THUMBNAIL_URL", length = 500)
+    private String thumbnail_url;
 
-    @Column(name = "VIDEO_URL", nullable = false)
-    private String video_url; // 비디오 URL
+    @Column(name = "VIDEO_URL", nullable = false, length = 500)
+    private String video_url;
 
-    @Column(name = "CREATED_AT", nullable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
-    private Timestamp created_at; // 등록일
+    @Column(name = "SUBTITLE_FILE_PATH", length = 500)
+    private String subtitle_file_path;
 
-    @Column(name = "UPDATED_AT", nullable = false, columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
-    private Timestamp updated_at; // 수정일
+    @Column(name = "VIEW_COUNT")
+    private Long viewCount = 0L;
 
-    @Column(name = "SUBTITLE_FILE_PATH")
-    private String subtitle_file_path; // 자막 파일 경로
+    @Column(name = "FEATURED")
+    private Boolean featured = false;
 
-    // VideoLikes와의 연관 관계 매핑 (OneToMany)
+    @Column(name = "CREATED_AT", nullable = false)
+    private Timestamp created_at;
+
+    @Column(name = "UPDATED_AT", nullable = false)
+    private Timestamp updated_at;
+
     @OneToMany(mappedBy = "video", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<VideoLikes> likes; // 좋아요 정보 리스트
+    @ToString.Exclude
+    @JsonIgnore
+    private List<VideoLikes> likes;
+
+    @PrePersist
+    protected void onCreate() {
+        Timestamp now = new Timestamp(System.currentTimeMillis());
+        if (this.created_at == null) this.created_at = now;
+        if (this.updated_at == null) this.updated_at = now;
+        if (this.viewCount == null) this.viewCount = 0L;
+        if (this.featured == null) this.featured = false;
+        if (this.contentType == null) this.contentType = "MOVIE";
+        if (this.videoQuality == null) this.videoQuality = "FHD 1080p";
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updated_at = new Timestamp(System.currentTimeMillis());
+    }
+
+    public String getVideoQuality() {
+        return (this.videoQuality == null || this.videoQuality.isBlank()) ? "FHD 1080p" : this.videoQuality;
+    }
+
+    public String getContentType() {
+        return (this.contentType == null || this.contentType.isBlank()) ? "MOVIE" : this.contentType;
+    }
+
+    public Long getViewCount() {
+        return this.viewCount == null ? 0L : this.viewCount;
+    }
+
+    public Boolean getFeatured() {
+        return Boolean.TRUE.equals(this.featured);
+    }
 }
