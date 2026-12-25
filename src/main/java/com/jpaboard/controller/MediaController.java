@@ -1,8 +1,11 @@
 package com.jpaboard.controller;
 
+import com.jpaboard.config.StreamTokenService;
 import com.jpaboard.service.FileStorageService;
 import com.jpaboard.service.VideoTranscodeService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -11,13 +14,17 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 
 /**
  * 보안 미디어 스트리밍 컨트롤러
- * - 지정된 미디어 폴더 외 경로 탐색(Path Traversal)을 차단하며,
- * - 브라우저 호환 H.264 영상은 HTTP 206 Range 스트리밍, 비호환 영상(HEVC/MKV/AVI)은 VOD HLS로 자동 스트리밍합니다.
+ * - 모든 영상/HLS 요청에 세션+User-Agent 바인딩된 단기 서명 토큰(?st=...) 검증을 강제합니다.
+ * - 크롬 확장 프로그램·외부 다운로더(navigate/핫링크/병렬 폭주/다운로더 UA)를 403/429로 차단합니다.
+ * - URL에 원본 영상 파일명을 노출하지 않으며, 브라우저 디스크 캐싱(no-store)을 금지합니다.
  */
 @RestController
 @RequestMapping("/media")
@@ -26,45 +33,58 @@ public class MediaController {
 
     private final FileStorageService fileStorageService;
     private final VideoTranscodeService videoTranscodeService;
+    private final StreamTokenService streamTokenService;
     private static final long CHUNK_SIZE = 2 * 1024 * 1024;
 
-    // --- Direct / Fallback MP4 Streaming ---
-    @GetMapping("/video/{filename}")
-    public ResponseEntity<StreamingResponseBody> streamVideo(@PathVariable String filename,
-                                                             @RequestParam(value = "t", required = false, defaultValue = "0") long startSeconds,
-                                                             @RequestHeader HttpHeaders headers) throws IOException {
-        return streamVideoFromDir("videos", filename, startSeconds, headers);
+    // --- 일반 동영상 서명 토큰 기반 스트리밍 (원본 파일명 비노출) ---
+    @GetMapping("/video/stream")
+    public ResponseEntity<StreamingResponseBody> streamVideo(
+            @RequestParam("st") String streamToken,
+            @RequestHeader HttpHeaders headers,
+            HttpServletRequest request) throws IOException {
+        return guardedVideoStream("videos", streamToken, headers, request);
     }
 
-    @GetMapping("/secret/video/{filename}")
-    public ResponseEntity<StreamingResponseBody> streamSecretVideo(@PathVariable String filename,
-                                                                   @RequestParam(value = "t", required = false, defaultValue = "0") long startSeconds,
-                                                                   @RequestHeader HttpHeaders headers) throws IOException {
-        return streamVideoFromDir("secret-videos", filename, startSeconds, headers);
+    @GetMapping("/hls/playlist")
+    public ResponseEntity<String> getHlsPlaylist(
+            @RequestParam("st") String streamToken,
+            HttpServletRequest request) {
+        return guardedHlsPlaylist("videos", streamToken, request);
     }
 
-    // --- VOD HLS Streaming (Full Duration + Instant Seeking for HEVC/x265/MKV) ---
-    @GetMapping("/hls/video/{filename}/index.m3u8")
-    public ResponseEntity<String> getHlsPlaylist(@PathVariable String filename) {
-        return serveHlsPlaylist("videos", filename);
+    @GetMapping("/hls/seg_{index}.ts")
+    public ResponseEntity<Resource> getHlsSegment(
+            @PathVariable int index,
+            @RequestParam("st") String streamToken,
+            HttpServletRequest request) throws IOException {
+        return guardedHlsSegment("videos", index, streamToken, request);
     }
 
-    @GetMapping("/hls/video/{filename}/seg_{index}.ts")
-    public ResponseEntity<Resource> getHlsSegment(@PathVariable String filename, @PathVariable int index) throws IOException {
-        return serveHlsSegment("videos", filename, index);
+    // --- 시크릿 전용 동영상 서명 토큰 기반 스트리밍 (ROLE_SECRET + 토큰 이중 검증) ---
+    @GetMapping("/secret/video/stream")
+    public ResponseEntity<StreamingResponseBody> streamSecretVideo(
+            @RequestParam("st") String streamToken,
+            @RequestHeader HttpHeaders headers,
+            HttpServletRequest request) throws IOException {
+        return guardedVideoStream("secret-videos", streamToken, headers, request);
     }
 
-    @GetMapping("/secret/hls/video/{filename}/index.m3u8")
-    public ResponseEntity<String> getSecretHlsPlaylist(@PathVariable String filename) {
-        return serveHlsPlaylist("secret-videos", filename);
+    @GetMapping("/secret/hls/playlist")
+    public ResponseEntity<String> getSecretHlsPlaylist(
+            @RequestParam("st") String streamToken,
+            HttpServletRequest request) {
+        return guardedHlsPlaylist("secret-videos", streamToken, request);
     }
 
-    @GetMapping("/secret/hls/video/{filename}/seg_{index}.ts")
-    public ResponseEntity<Resource> getSecretHlsSegment(@PathVariable String filename, @PathVariable int index) throws IOException {
-        return serveHlsSegment("secret-videos", filename, index);
+    @GetMapping("/secret/hls/seg_{index}.ts")
+    public ResponseEntity<Resource> getSecretHlsSegment(
+            @PathVariable int index,
+            @RequestParam("st") String streamToken,
+            HttpServletRequest request) throws IOException {
+        return guardedHlsSegment("secret-videos", index, streamToken, request);
     }
 
-    // --- Thumbnails & Subtitles ---
+    // --- 썸네일 & 자막 ---
     @GetMapping("/thumbnail/{filename}")
     public ResponseEntity<Resource> getThumbnail(@PathVariable String filename) throws IOException {
         return serveThumbnailOrFallback("thumbnails", filename, false);
@@ -85,19 +105,47 @@ public class MediaController {
         return serveStaticFile("secret-subtitles", filename, MediaType.parseMediaType("text/vtt;charset=UTF-8"));
     }
 
-    private ResponseEntity<String> serveHlsPlaylist(String subDir, String filename) {
+    private ResponseEntity<String> guardedHlsPlaylist(String subDir, String streamToken, HttpServletRequest request) {
+        if (streamTokenService.isSuspiciousDownloaderRequest(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
+        }
+        if (!streamTokenService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body("Too Many Requests");
+        }
+        String filename;
+        try {
+            filename = streamTokenService.validateAndExtractFilename(streamToken, subDir, request);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Forbidden");
+        }
+
         Path path = fileStorageService.loadSafePath(subDir, filename);
         if (!Files.exists(path) || !Files.isRegularFile(path)) {
             return ResponseEntity.notFound().build();
         }
-        String playlist = videoTranscodeService.generateVodPlaylist(path);
+        String encodedToken = URLEncoder.encode(streamToken, StandardCharsets.UTF_8);
+        String playlist = videoTranscodeService.generateVodPlaylist(path, encodedToken);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/vnd.apple.mpegurl"))
-                .cacheControl(CacheControl.noCache())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, private")
+                .header(HttpHeaders.PRAGMA, "no-cache")
                 .body(playlist);
     }
 
-    private ResponseEntity<Resource> serveHlsSegment(String subDir, String filename, int index) throws IOException {
+    private ResponseEntity<Resource> guardedHlsSegment(String subDir, int index, String streamToken, HttpServletRequest request) throws IOException {
+        if (streamTokenService.isSuspiciousDownloaderRequest(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (!streamTokenService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        String filename;
+        try {
+            filename = streamTokenService.validateAndExtractFilename(streamToken, subDir, request);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         Path path = fileStorageService.loadSafePath(subDir, filename);
         if (!Files.exists(path) || !Files.isRegularFile(path)) {
             return ResponseEntity.notFound().build();
@@ -105,23 +153,38 @@ public class MediaController {
         Path segment = videoTranscodeService.getOrCreateHlsSegment(path, index);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("video/MP2T"))
-                .cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, private")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                 .body(new FileSystemResource(segment));
     }
 
-    private ResponseEntity<StreamingResponseBody> streamVideoFromDir(String subDir, String filename, long startSeconds, HttpHeaders headers) throws IOException {
+    private ResponseEntity<StreamingResponseBody> guardedVideoStream(
+            String subDir, String streamToken, HttpHeaders headers, HttpServletRequest request) throws IOException {
+        if (streamTokenService.isSuspiciousDownloaderRequest(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (!streamTokenService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        }
+        String filename;
+        try {
+            filename = streamTokenService.validateAndExtractFilename(streamToken, subDir, request);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         Path path = fileStorageService.loadSafePath(subDir, filename);
         if (!Files.exists(path) || !Files.isRegularFile(path)) {
             return ResponseEntity.notFound().build();
         }
 
         if (!videoTranscodeService.isBrowserCompatible(path)) {
-            StreamingResponseBody stream = videoTranscodeService.createTranscodeStream(path, Math.max(0L, startSeconds));
+            StreamingResponseBody stream = videoTranscodeService.createTranscodeStream(path, 0L);
             return ResponseEntity.ok()
                     .contentType(MediaType.valueOf("video/mp4"))
                     .header(HttpHeaders.ACCEPT_RANGES, "none")
-                    .header("X-Video-Transcoded", "true")
-                    .cacheControl(CacheControl.noStore())
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, private")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                     .body(stream);
         }
 
@@ -163,6 +226,8 @@ public class MediaController {
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .header(HttpHeaders.CONTENT_LENGTH, String.valueOf(contentLength))
                 .header(HttpHeaders.CONTENT_RANGE, "bytes " + rangeStart + "-" + rangeEnd + "/" + fileLength)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, private")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                 .body(body);
     }
 
@@ -181,11 +246,10 @@ public class MediaController {
         } catch (Exception ignored) {
         }
 
-        // Also check local ./uploads/thumbnails fallback (when E:\images is NTFS-restricted)
         try {
             String cleanName = FileStorageService.extractBaseFilename(filename);
             if (!cleanName.isBlank() && !cleanName.contains("..")) {
-                Path localThumb = java.nio.file.Paths.get("./uploads", subDir, cleanName).toAbsolutePath().normalize();
+                Path localThumb = Paths.get("./uploads", subDir, cleanName).toAbsolutePath().normalize();
                 if (Files.exists(localThumb) && Files.isRegularFile(localThumb) && Files.isReadable(localThumb)) {
                     Resource resource = new FileSystemResource(localThumb);
                     String probe = Files.probeContentType(localThumb);
@@ -199,7 +263,6 @@ public class MediaController {
         } catch (Exception ignored) {
         }
 
-        // Sleek dark cinematic SVG fallback so broken alt text never leaks on screen
         String c1 = isSecret ? "#1f1408" : "#0f172a";
         String c2 = isSecret ? "#b45309" : "#991b1b";
         String label = isSecret ? "NOVA SECRET" : "NOVA OTT";
@@ -220,7 +283,7 @@ public class MediaController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("image/svg+xml;charset=UTF-8"))
                 .cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(10)))
-                .body(new org.springframework.core.io.ByteArrayResource(svg.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                .body(new ByteArrayResource(svg.getBytes(StandardCharsets.UTF_8)));
     }
 
     private ResponseEntity<Resource> serveStaticFile(String subDir, String filename, MediaType defaultType) throws IOException {
