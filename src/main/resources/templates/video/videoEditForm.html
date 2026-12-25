@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/layout1}">
+<head>
+    <title>콘텐츠 수정</title>
+</head>
+<body>
+<div layout:fragment="content" class="ott-container" style="max-width:780px;">
+    <h1 style="font-size:1.75rem; font-weight:900; margin-bottom:20px;">콘텐츠 수정</h1>
+
+    <div class="ott-panel">
+        <form method="post" th:action="@{/user/video/edit}" enctype="multipart/form-data" style="display:grid; gap:16px;">
+            <input type="hidden" name="token" th:value="${videoToken}">
+            <div>
+                <label class="ott-label" for="title">제목 *</label>
+                <input class="ott-input" type="text" id="title" name="title" th:value="${video.title}" required>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="genre">장르</label>
+                    <select class="ott-select" id="genre" name="genre">
+                        <option th:each="g : ${genres}"
+                                th:value="${g.genrename}"
+                                th:text="${g.genrename}"
+                                th:selected="${g.genrename == video.genre}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label class="ott-label" for="contentType">유형</label>
+                    <select class="ott-select" id="contentType" name="contentType">
+                        <option value="MOVIE" th:selected="${video.contentType == 'MOVIE'}">영화</option>
+                        <option value="SERIES" th:selected="${video.contentType == 'SERIES'}">시리즈</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="ott-label" for="description">줄거리</label>
+                <textarea class="ott-textarea" id="description" name="description" rows="4" th:text="${video.description}"></textarea>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="duration">길이 (분)</label>
+                    <input class="ott-input" type="number" id="duration" name="duration" th:value="${video.duration}" required>
+                </div>
+                <div>
+                    <label class="ott-label" for="age_rating">연령 등급</label>
+                    <input class="ott-input" type="text" id="age_rating" name="age_rating" th:value="${video.age_rating}">
+                </div>
+                <div>
+                    <label class="ott-label" for="videoQuality">화질</label>
+                    <input class="ott-input" type="text" id="videoQuality" name="videoQuality" th:value="${video.videoQuality}">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="director">감독</label>
+                    <input class="ott-input" type="text" id="director" name="director" th:value="${video.director}">
+                </div>
+                <div>
+                    <label class="ott-label" for="language">언어</label>
+                    <input class="ott-input" type="text" id="language" name="language" th:value="${video.language}">
+                </div>
+            </div>
+
+            <div>
+                <label class="ott-label" for="castMembers">출연진</label>
+                <input class="ott-input" type="text" id="castMembers" name="castMembers" th:value="${video.castMembers}">
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="thumbnailFile">새 썸네일 교체 (선택)</label>
+                    <input class="ott-input" type="file" id="thumbnailFile" name="thumbnailFile" accept=".jpg,.jpeg,.png,.webp">
+                </div>
+                <div>
+                    <label class="ott-label" for="subtitles">새 자막 교체 (.vtt, 선택)</label>
+                    <input class="ott-input" type="file" id="subtitles" name="subtitles" accept=".vtt">
+                </div>
+            </div>
+
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" name="featured" value="true" th:checked="${video.featured}">
+                메인 히어로 배너에 노출 (Featured)
+            </label>
+
+            <div style="display:flex; gap:10px;">
+                <button type="submit" class="ott-btn ott-btn-primary">수정 저장</button>
+                <a href="/user/video/manage" class="ott-btn ott-btn-ghost">취소</a>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>
