@@ -1,11 +1,13 @@
 package com.jpaboard.controller;
 
 import com.jpaboard.config.OpaqueIdService;
+import com.jpaboard.config.StreamTokenService;
 import com.jpaboard.entity.Secret_videos;
 import com.jpaboard.service.FileStorageService;
 import com.jpaboard.service.SecretVideoService;
 import com.jpaboard.service.VideoService;
 import com.jpaboard.service.VideoTranscodeService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,6 +30,7 @@ public class SecretController {
     private final FileStorageService fileStorageService;
     private final VideoTranscodeService videoTranscodeService;
     private final OpaqueIdService idCipher;
+    private final StreamTokenService streamTokenService;
 
     @GetMapping("/video/newReg")
     public String videoForm(Model model) {
@@ -78,7 +81,7 @@ public class SecretController {
      * - x265/HEVC/MKV/AVI 영상인 경우 자동으로 VOD HLS 스트리밍으로 전환합니다.
      */
     @PostMapping("/video/watch")
-    public String watchSecretVideo(@RequestParam("token") String token, Model model) {
+    public String watchSecretVideo(@RequestParam("token") String token, HttpServletRequest request, Model model) {
         Long videoId = idCipher.decryptId(token);
         Secret_videos video = secretVideoService.getVideoById(videoId);
         String videoFileName = FileStorageService.extractBaseFilename(video.getVideo_url());
@@ -89,9 +92,11 @@ public class SecretController {
         } catch (Exception ignored) {
         }
 
+        String streamToken = streamTokenService.issueToken("secret-videos", videoFileName, request);
+
         model.addAttribute("video", video);
         model.addAttribute("useHls", useHls);
-        model.addAttribute("videoFileName", videoFileName);
+        model.addAttribute("streamToken", streamToken);
         String subFile = FileStorageService.extractBaseFilename(video.getSubtitle_file_path());
         model.addAttribute("subtitleFileName", subFile.toLowerCase().endsWith(".vtt") ? subFile : null);
         model.addAttribute("thumbnailFileName", FileStorageService.extractBaseFilename(video.getThumbnail_url()));
