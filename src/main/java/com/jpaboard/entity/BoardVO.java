@@ -21,7 +21,7 @@ import java.util.List;
 public class BoardVO {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "mp_board_seq_generator")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "BNO", nullable = false)
     private Long bno;
 
