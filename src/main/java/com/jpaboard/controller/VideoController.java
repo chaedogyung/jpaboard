@@ -2,12 +2,14 @@ package com.jpaboard.controller;
 
 import com.jpaboard.config.OpaqueIdService;
 import com.jpaboard.config.SecurityUtils;
+import com.jpaboard.config.StreamTokenService;
 import com.jpaboard.dto.VideoDetailDto;
 import com.jpaboard.entity.Genres;
 import com.jpaboard.entity.Videos;
 import com.jpaboard.service.FileStorageService;
 import com.jpaboard.service.VideoService;
 import com.jpaboard.service.VideoTranscodeService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -33,6 +35,7 @@ public class VideoController {
     private final FileStorageService fileStorageService;
     private final VideoTranscodeService videoTranscodeService;
     private final OpaqueIdService idCipher;
+    private final StreamTokenService streamTokenService;
 
     /**
      * 관리자 전용 동영상 등록 화면 진입
@@ -162,7 +165,7 @@ public class VideoController {
      * - URL에 원본 videoId를 노출하지 않고, 비호환 코덱(HEVC/MKV 등) 여부를 판별해 HLS 스트리밍을 자동 활성화합니다.
      */
     @PostMapping("/video/watch")
-    public String watchVideo(@RequestParam("token") String token, Model model) {
+    public String watchVideo(@RequestParam("token") String token, HttpServletRequest request, Model model) {
         Long videoId = idCipher.decryptId(token);
         String userId = SecurityUtils.getCurrentUserId().orElse(null);
         VideoDetailDto videoDetail = videoService.getVideoDetailWithLikeCount(videoId, userId);
@@ -174,8 +177,12 @@ public class VideoController {
         } catch (Exception ignored) {
         }
 
+        // 세션+User-Agent 바인딩 단기 서명 스트림 토큰 발급 (원본 파일명 비노출)
+        String streamToken = streamTokenService.issueToken("videos", videoDetail.getVideoUrl(), request);
+
         model.addAttribute("video", videoDetail);
         model.addAttribute("videoToken", idCipher.encryptId(videoId));
+        model.addAttribute("streamToken", streamToken);
         model.addAttribute("useHls", useHls);
         model.addAttribute("relatedVideos", videoService.getRelatedVideos(videoId, videoDetail.getGenre()));
         model.addAttribute("isAuthenticated", userId != null);
