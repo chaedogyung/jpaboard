@@ -2,57 +2,48 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
-<div th:fragment="header" class="header">
-    <nav class="navbar navbar-expand-sm bg-primary navbar-dark">
-        <button class="navbar-toggler" type="button" data-toggle="collapse"
-                data-target="#navbarTogglerDemo03" aria-controls="navbarTogglerDemo03"
-                aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <a class="navbar-brand" href="/">&nbsp;&nbsp;OTT Project</a>
+<header th:fragment="header" class="ott-navbar">
+    <div style="display:flex; align-items:center; gap:24px; min-width:0;">
+        <a href="/" class="ott-brand">
+            <span class="ott-brand-badge">NOVA</span>
+            <span>OTT</span>
+        </a>
 
-        <div class="collapse navbar-collapse" id="navbarTogglerDemo03">
-            <ul class="navbar-nav mr-auto mt-2 mt-lg-0">
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_ADMIN')">
-                    <a class="nav-link" href="/user/video/newReg">동영상 등록</a>
-                </li>
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_ADMIN')">
-                    <a class="nav-link" href="/user/video/manage">동영상 관리</a>
-                </li>
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_USER','ROLE_ADMIN')">
-                    <a class="nav-link" href="/user/video/list">동영상 목록</a>
-                </li>
+        <ul class="ott-nav-links">
+            <li><a href="/">홈</a></li>
+            <li><a href="/user/video/list">전체 콘텐츠</a></li>
+            <li><a href="#" onclick="return ottPost('/user/video/list', {type:'MOVIE'})">영화</a></li>
+            <li><a href="#" onclick="return ottPost('/user/video/list', {type:'SERIES'})">시리즈</a></li>
+            <li sec:authorize="isAuthenticated()"><a href="/like/video/favoriteVideo">내 찜 목록</a></li>
+            <li sec:authorize="isAuthenticated()"><a href="/like/video/history">시청 기록</a></li>
+            <li><a href="/board/boardList">커뮤니티</a></li>
+            <li sec:authorize="isAuthenticated()"><a href="/like/customer/center">고객센터</a></li>
+            <li sec:authorize="hasRole('SECRET')"><a href="/secret/video/list" style="color:#f59e0b;">시크릿</a></li>
+            <li sec:authorize="hasRole('SECRET')"><a href="/secret/video/newReg" style="color:#fbbf24;">시크릿 등록</a></li>
+            <li sec:authorize="hasRole('ADMIN')"><a href="/user/video/newReg" style="color:#38bdf8;">동영상 등록</a></li>
+            <li sec:authorize="hasRole('ADMIN')"><a href="/user/video/manage" style="color:#38bdf8;">콘텐츠 관리</a></li>
+        </ul>
+    </div>
 
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_SECRET')">
-                    <a class="nav-link" href="/secret/video/newReg">시크릿 동영상 등록</a>
-                </li>
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_SECRET')">
-                    <a class="nav-link" href="/secret/video/manage">시크릿 동영상 관리</a>
-                </li>
-                <li class="nav-item" sec:authorize="hasAnyAuthority('ROLE_SECRET')">
-                    <a class="nav-link" href="/secret/video/list">시크릿 동영상 목록</a>
-                </li>
-                <li class="nav-item" sec:authorize="isAuthenticated()">
-                    <a class="nav-link" href="/board/boardList">게시판</a>
-                </li>
-                <li class="nav-item" sec:authorize="isAuthenticated()">
-                    <a class="nav-link" href="/board/writeView">글쓰기</a>
-                </li>
-                <li class="nav-item" sec:authorize="isAnonymous()">
-                    <a class="nav-link" href="/members/login">로그인</a>
-                </li>
-                <li class="nav-item" sec:authorize="isAuthenticated()">
-                    <a class="nav-link" href="/members/logout">로그아웃</a>
-                </li>
-            </ul>
+    <div class="ott-nav-right">
+        <form th:action="@{/integratedSearch}" method="post" class="ott-search-form">
+            <input name="fullSearch" type="search" placeholder="제목, 장르, 배우 검색..." aria-label="Search">
+            <button type="submit" title="검색">&#128269;</button>
+        </form>
+
+        <div sec:authorize="isAnonymous()" style="display:flex; gap:8px;">
+            <a href="/members/login" class="ott-btn ott-btn-ghost">로그인</a>
+            <a href="/members/newReg" class="ott-btn ott-btn-primary">회원가입</a>
         </div>
-        <!-- 중앙 섹션 (검색창) -->
-        <div class="center-section">
-            <form th:action="@{/integratedSearch}" method="get">
-                <input name="fullSearch" type="search" placeholder="검색" aria-label="Search">
-                <button type="submit">🔍</button>
+
+        <div sec:authorize="isAuthenticated()" style="display:flex; align-items:center; gap:10px;">
+            <a href="/members/profile" class="ott-btn ott-btn-secondary" style="padding:7px 14px; font-size:0.84rem;">
+                <span sec:authentication="principal.member.username">사용자</span>
+            </a>
+            <form th:action="@{/members/logout}" method="post" style="margin:0;">
+                <button type="submit" class="ott-btn ott-btn-ghost" style="padding:7px 12px; font-size:0.84rem;">로그아웃</button>
             </form>
         </div>
-    </nav>
-</div>
+    </div>
+</header>
 </html>
