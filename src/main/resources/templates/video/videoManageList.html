@@ -1,57 +1,72 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/layout1}">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/layout1}">
 <head>
-    <meta charset="UTF-8">
-    <title>동영상 관리</title>
-    <link rel="stylesheet" th:href="@{/css/video/videoManageList.css}">
+    <title>콘텐츠 관리</title>
 </head>
 <body>
-<div layout:fragment="content">
-    <header>
-        <h1>동영상 관리</h1>
-    </header>
-
-    <!-- 동영상 목록 테이블 -->
-    <div th:if="${videos != null and !videos.isEmpty()}" class="video-grid">
-        <div class="video-info">
-            <form method="get" role="form">
-                <table class="table">
-                    <thead>
-                    <tr>
-                        <th>번호</th>
-                        <th>제목</th>
-                        <th>장르</th>
-                        <th>출시일</th>
-                        <th>설명</th>
-                        <th>수정</th>
-                        <th>삭제</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="item, iterStat : ${videos}" class="video-card" th:data-video-id="${item.videoId}">
-                        <td class="number-col" th:text="${iterStat.index+1}"></td>
-                        <td class="title-col" th:text="${#strings.abbreviate(item.title, 20)}"></td>
-                        <td class="genre-col" th:text="${#strings.abbreviate(item.genre, 15)}"></td>
-                        <td class="release-date-col" th:text="${item.release_date}"></td>
-                        <td class="description-col" th:text="${#strings.abbreviate(item.description, 30)}"></td>
-                        <td class="action-col">
-                            <a th:href="@{/video/edit(videoId=${item.videoId})}" class="btn btn-primary">수정</a>
-                        </td>
-                        <td class="action-col">
-                            <form th:action="@{/video/delete(videoId=${item.videoId})}" method="post" onsubmit="return confirm('삭제하시겠습니까?');">
-                                <button type="submit" class="btn btn-danger">삭제</button>
-                            </form>
-                        </td>
-                    </tr>
-                    </tbody>
-                </table>
-            </form>
+<div layout:fragment="content" class="ott-container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h1 style="font-size:1.8rem; font-weight:900; margin:0 0 6px;">콘텐츠 관리 (관리자)</h1>
+            <p style="margin:0; color:var(--text-secondary); font-size:0.9rem;">등록된 OTT 콘텐츠를 추가, 수정, 삭제할 수 있습니다.</p>
         </div>
+        <a href="/user/video/newReg" class="ott-btn ott-btn-primary">+ 새 콘텐츠 등록</a>
     </div>
 
-    <!-- 동영상이 없는 경우 표시 -->
-    <div th:if="${videos == null or videos.isEmpty()}" class="video-grid">
-        <p class="no-content-message">등록된 동영상이 없습니다.</p>
+    <div th:if="${successMessage}" class="ott-alert ott-alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="ott-alert ott-alert-error" th:text="${errorMessage}"></div>
+
+    <div class="ott-panel" style="overflow-x:auto;">
+        <p th:if="${videos == null or videos.isEmpty()}" style="color:var(--text-muted); margin:0;">등록된 동영상이 없습니다.</p>
+
+        <table th:if="${videos != null and !videos.isEmpty()}" class="ott-table">
+            <thead>
+            <tr>
+                <th>순번</th>
+                <th>제목</th>
+                <th>장르</th>
+                <th>유형</th>
+                <th>화질</th>
+                <th>조회수</th>
+                <th>대표 배너</th>
+                <th>관리</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="item, stat : ${videos}">
+                <td th:text="${stat.index + 1}">1</td>
+                <td>
+                    <a href="#" style="font-weight:700; color:#fff;"
+                       th:data-token="${@idCipher.encryptId(item.videoId)}"
+                       onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+                       th:text="${item.title}">제목</a>
+                </td>
+                <td><span class="ott-badge" th:text="${item.genre}">장르</span></td>
+                <td th:text="${item.contentType}">MOVIE</td>
+                <td th:text="${item.videoQuality}">FHD</td>
+                <td th:text="${item.viewCount}">0</td>
+                <td>
+                    <span th:if="${item.featured}" class="ott-badge ott-badge-gold">FEATURED</span>
+                    <span th:unless="${item.featured}" style="color:var(--text-muted);">-</span>
+                </td>
+                <td>
+                    <div style="display:flex; gap:8px;">
+                        <form th:action="@{/user/video/editForm}" method="post" style="margin:0;">
+                            <input type="hidden" name="token" th:value="${@idCipher.encryptId(item.videoId)}">
+                            <button type="submit" class="ott-btn ott-btn-secondary" style="padding:5px 12px; font-size:0.8rem;">수정</button>
+                        </form>
+                        <form th:action="@{/user/video/delete}" method="post" style="margin:0;"
+                              onsubmit="return confirm('정말 이 콘텐츠를 삭제하시겠습니까?');">
+                            <input type="hidden" name="token" th:value="${@idCipher.encryptId(item.videoId)}">
+                            <button type="submit" class="ott-btn ott-btn-danger" style="padding:5px 12px; font-size:0.8rem;">삭제</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
     </div>
 </div>
 </body>
