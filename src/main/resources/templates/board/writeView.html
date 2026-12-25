@@ -1,66 +1,39 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
 <head>
-    <meta charset="UTF-8">
-    <title>게시판</title>
-    <!-- CSS -->
-    <link rel="stylesheet" th:href="@{/css/board/writeView.css}">
+    <title>게시글 작성</title>
 </head>
-<!-- 사용자 스크립트 추가 -->
-<th:block layout:fragment="script">
-    <script th:inline="javascript">
-        $(document).ready(function () {
-            var errorMessage = [[${errorMessage}]];
-            if (errorMessage != null) {
-                alert(errorMessage);
-            }
-            fn_addFile();
-        });
-
-        function fn_addFile() {
-            var fileIndex = 1;
-            $(".fileAdd_btn").on("click", function () {
-                $("#fileIndex").append("<div class=\"form-group\"><input type='file' style='float:left;' name='file'>" + "<button type='button' style='float:right;' id='fileDelBtn'>" + "삭제" + "</button></div>");
-            })
-            $(document).on("click", "#fileDelBtn", function () {
-                $(this).parent().remove();
-            });
-        }
-    </script>
-</th:block>
 <body>
-<div layout:fragment="content" id="root">
-    <h4>게시판 글쓰기</h4>
-    <hr>
-    <form name="writeForm" method="post" th:action="@{/board/writeReg}" enctype="multipart/form-data">
-        <div class="form-group">
-            <label th:for="title" class="col-sm-2 control-label">제목</label>
-            <input type="text" id="title" name="title" class="chk form-control" required>
-        </div>
-        <div class="form-group">
-            <label th:for="content" class="col-sm-2 control-label">내용</label>
-            <textarea id="content" name="content" class="chk form-control" style="height: 300px;" required></textarea>
-        </div>
-        <div class="form-group">
-            <label th:for="writer" class="col-sm-2 control-label">작성자</label>
-            <input type="text" id="writer" name="writer" class="form-control" th:value="${userId}" readonly/>
-        </div>
+<div layout:fragment="content" class="ott-container" style="max-width:780px;">
+    <h1 style="font-size:1.75rem; font-weight:900; margin-bottom:20px;">새 게시글 작성</h1>
+    <div th:if="${errorMessage}" class="ott-alert ott-alert-error" th:text="${errorMessage}"></div>
 
-        <div class="form-group">
-            <input type="file" name="file" multiple/>
-        </div>
-        <div class="form-group" id="fileIndex">
-
-        </div>
-        <div class="form-group">
-            <button class="write_btn btn btn-warning" type="submit">작성</button>
-            <button class="fileAdd_btn btn btn-primary" type="button">파일추가</button>
-        </div>
-    </form>
+    <div class="ott-panel">
+        <form th:action="@{/board/writeReg}" method="post" enctype="multipart/form-data" style="display:grid; gap:16px;">
+            <div>
+                <label class="ott-label" for="title">제목 *</label>
+                <input id="title" name="title" type="text" class="ott-input" required maxlength="100">
+            </div>
+            <div>
+                <label class="ott-label" for="writerDisplay">작성자</label>
+                <input id="writerDisplay" type="text" class="ott-input" th:value="${writerDisplay}" readonly>
+            </div>
+            <div>
+                <label class="ott-label" for="content">내용 *</label>
+                <textarea id="content" name="content" rows="8" class="ott-textarea" required maxlength="2000"></textarea>
+            </div>
+            <div>
+                <label class="ott-label" for="file">첨부 파일 (선택)</label>
+                <input id="file" name="file" type="file" class="ott-input" multiple>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button type="submit" class="ott-btn ott-btn-primary">등록</button>
+                <a href="/board/boardList" class="ott-btn ott-btn-ghost">취소</a>
+            </div>
+        </form>
+    </div>
 </div>
-<!--        <div>-->
-<!--            <p>로그인 후에 작성하실 수 있습니다.</p>-->
-<!--        </div>-->
 </body>
 </html>
