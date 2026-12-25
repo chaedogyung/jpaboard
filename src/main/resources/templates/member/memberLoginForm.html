@@ -16,6 +16,8 @@
 
         <div th:if="${successMessage}" class="ott-alert ott-alert-success" th:text="${successMessage}"></div>
         <div th:if="${loginErrorMsg}" class="ott-alert ott-alert-error" th:text="${loginErrorMsg}"></div>
+        <div th:if="${param.expired}" class="ott-alert ott-alert-error">다른 위치에서 로그인되었거나 세션이 만료되어 자동 로그아웃되었습니다.</div>
+        <div th:if="${param.hijack}" class="ott-alert ott-alert-error">비정상적인 세션 환경 변경이 감지되어 보안상 자동 로그아웃되었습니다. 다시 로그인해주세요.</div>
 
         <form role="form" method="post" th:action="@{/login}" style="display:grid; gap:16px;">
             <div>
