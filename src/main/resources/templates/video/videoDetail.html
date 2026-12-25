@@ -4,173 +4,362 @@
       layout:decorate="~{layouts/layout1}">
 <head>
     <title th:text="${video.title}">동영상 상세</title>
-    <meta name="_csrf" th:content="${_csrf.token}">
-    <meta name="_csrf_header" th:content="${_csrf.headerName}">
-    <!-- Plyr CSS -->
     <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css"/>
-    <!-- Plyr JS -->
     <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
-    <link rel="stylesheet" th:href="@{/css/video/videoDetail.css}">
-    <script>
-        $(document).ready(function () {
-            if ($(".like-button").val() == 1) {
-                $(".like-button").css({
-                    "background-color": "#ff0000",
-                    "color": "#fff"
-                });
-            } else {
-                $(".like-button").css({
-                    "background-color": "#fff",
-                    "color": "#ff0000"
-                });
-            }
-        });
-
-        $(document).ready(function () {
-            const csrfToken = $('meta[name="_csrf"]').attr('content');
-            const csrfHeader = $('meta[name="_csrf_header"]').attr('content');
-
-            $('.like-button').click(function () {
-                const button = $(this);
-                const videoId = button.data('video-id');
-                const userId = button.data('user-id');
-                let url = '/user/like';
-                let type = 'POST';
-
-                if (button.val() == 1) {
-                    url = '/user/cancelLike';
-                    type = 'DELETE';
-                }
-
-                $.ajax({
-                    url: url,
-                    type: type,
-                    data: {videoId, userId},
-                    beforeSend: function (xhr) {
-                        xhr.setRequestHeader(csrfHeader, csrfToken);
-                    },
-                    success: function (data) {
-                        if (data == 1) {
-                            $(".like-button").val(data);
-                            $(".like-button").css({
-                                "background-color": "#ff0000",
-                                "color": "#fff"
-                            });
-                            likeCount()
-                        } else {
-                            $(".like-button").val(data);
-                            $(".like-button").css({
-                                "background-color": "#fff",
-                                "color": "#ff0000"
-                            });
-                            likeCount()
-                        }
-                    },
-                    error: function (xhr, status, error) {
-                        console.error('Error:', error);
-                    }
-                });
-            });
-        });
-
-        function likeCount() {
-            const button = $('.like-button');
-            const videoId = button.data('video-id');
-            $.ajax({
-                url: '/user/likeCount',
-                type: 'get',
-                data: {videoId},
-                success: function (data) {
-                    $('#likeCount').text(data);
-                },
-                error: function (xhr, status, error) {
-                    console.error('Error:', error);
-                }
-            });
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    <style>
+        .star-picker button {
+            background: none;
+            border: none;
+            font-size: 1.45rem;
+            color: #4a5568;
+            cursor: pointer;
+            padding: 0 2px;
+            transition: color 0.15s;
         }
-
-        // Plyr 초기화
-        document.addEventListener('DOMContentLoaded', () => {
-            const player = new Plyr('#my-video', {
-                controls: [
-                    'play-large', // 큰 재생 버튼
-                    'play', // 재생/일시정지 버튼
-                    'progress', // 진행 바
-                    'current-time', // 현재 시간
-                    'mute', // 음소거
-                    'volume', // 볼륨 조절
-                    'captions', // 자막
-                    'settings', // 설정
-                    'pip', // Picture-in-Picture
-                    'airplay', // AirPlay
-                    'fullscreen' // 전체 화면
-                ],
-                autoplay: true,
-                keyboard: {focused: true, global: true},
-                tooltips: {controls: true, seek: true},
-                captions: {active: true, language: 'ko', update: true}
-            });
-
-            // player.on('ended', () => {
-            //     alert('동영상이 종료되었습니다.');
-            // });
-
-            // 화살표 키로 동영상 이동
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'ArrowRight') {
-                    // 오른쪽 화살표: 5초 앞으로
-                    player.currentTime += 5;
-                } else if (event.key === 'ArrowLeft') {
-                    // 왼쪽 화살표: 5초 뒤로
-                    player.currentTime -= 5;
-                }
-            });
-        });
-    </script>
+        .star-picker button.active {
+            color: #fbbf24;
+        }
+        .review-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+        }
+    </style>
 </head>
 <body>
-<div layout:fragment="content" class="video-container">
-    <!-- 동영상 플레이어 -->
-    <div class="video-container" style="width: 100%; max-width: 1280px; margin: auto;">
-        <video id="my-video" controls style="width: 100%; height: auto;">
-            <source th:src="@{/videoUploads/{encodeUrl}(encodeUrl=${encodeUrl})}" type="video/mp4">
-            <track th:src="@{/videoUploads/{subtitlePath}(subtitlePath=${subtitlePath})}" kind="subtitles" srclang="ko"
-                   label="한국어" id="sub" default/>
-        </video>
-    </div>
-    <div class="like-container">
-        <!-- 값이 1일 때 보여지는 버튼 -->
-        <button class="like-button"
-                th:if="${video.isLikedByUser == 1}"
-                th:value="${video.isLikedByUser}"
-                th:data-video-id="${video.videoId}"
-                th:data-user-id="${userId}">
-            Liked
-        </button>
+<div layout:fragment="content" class="yt-watch-container"
+     th:data-token="${videoToken}"
+     th:data-authenticated="${isAuthenticated}"
+     th:data-last-pos="${video.lastPositionSeconds}"
+     th:data-use-hls="${useHls}"
+     th:data-hls-url="@{/media/hls/video/{f}/index.m3u8(f=${video.videoUrl})}"
+     id="videoPageRoot">
 
-        <!-- 값이 0일 때 보여지는 버튼 -->
-        <button class="like-button"
-                th:if="${video.isLikedByUser == 0}"
-                th:value="${video.isLikedByUser}"
-                th:data-video-id="${video.videoId}"
-                th:data-user-id="${userId}">
-            Like
-        </button>
-        <!-- 좋아요 개수 출력 -->
-        <span id="likeCount" th:text="${video.likeCount}"></span>
-    </div>
+    <div class="yt-watch-grid" id="ytWatchGrid">
+        <div>
+            <div class="yt-player-stage">
+                <video id="ott-player" playsinline controls
+                       th:poster="@{/media/thumbnail/{f}(f=${video.thumbnailUrl})}">
+                    <source th:if="${!useHls}" th:src="@{/media/video/{f}(f=${video.videoUrl})}" type="video/mp4">
+                    <track th:if="${video.subtitleFilePath != null and !video.subtitleFilePath.isEmpty()}"
+                           th:src="@{/media/subtitle/{f}(f=${video.subtitleFilePath})}"
+                           kind="subtitles" srclang="ko" label="한국어" default>
+                </video>
+            </div>
 
-    <!-- 동영상 정보 -->
-    <div class="video-info">
-        <div class="video-title" th:text="${video.title}"></div>
-        <div class="video-meta">
-            장르: <span th:text="${video.genre}"></span><br>
-            출시일: <span th:text="${video.releaseDate}"></span><br>
-            연령 등급: <span th:text="${video.ageRating}"></span><br>
-            언어: <span th:text="${video.language}"></span>
+            <div class="yt-title-row">
+                <h1 class="yt-video-title" th:text="${video.title}">제목</h1>
+
+                <div class="yt-meta-actions">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <span class="ott-badge ott-badge-accent" th:text="${video.genre}">장르</span>
+                        <span class="ott-badge" th:text="${video.ageRating}">15+</span>
+                        <span class="ott-badge ott-badge-gold" th:text="${video.videoQuality}">FHD</span>
+                        <span class="ott-badge" th:if="${useHls}" style="background:rgba(56,189,248,0.2); color:#7dd3fc;">HLS</span>
+                        <span style="color:var(--text-secondary); font-size:0.86rem; margin-left:4px;">
+                            조회수 <strong th:text="${video.viewCount}">0</strong>회 &middot;
+                            &#9733; <strong id="avgRatingText" th:text="${video.averageRating}">0.0</strong> (<span id="reviewCountText" th:text="${video.reviewCount}">0</span>)
+                        </span>
+                    </div>
+
+                    <div class="yt-pill-group">
+                        <button type="button" id="likeBtn" class="yt-pill-btn"
+                                th:classappend="${video.isLikedByUser == 1} ? ' active'"
+                                th:data-liked="${video.isLikedByUser}">
+                            &#10084; <span>좋아요</span>
+                            <span id="likeCount" th:text="${video.likeCount}">0</span>
+                        </button>
+
+                        <button type="button" id="watchlistBtn" class="yt-pill-btn"
+                                th:classappend="${video.isInWatchlist} ? ' active'"
+                                th:data-saved="${video.isInWatchlist}">
+                            <span id="watchlistLabel" th:text="${video.isInWatchlist} ? '&#10003; 찜함' : '+ 찜하기'">+ 찜하기</span>
+                        </button>
+
+                        <button type="button" id="theaterBtn" class="yt-pill-btn" title="영화관 모드 전환">
+                            &#9645; 영화관 모드
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="yt-desc-box">
+                <div style="font-size:0.84rem; font-weight:700; color:#fff; margin-bottom:6px; display:flex; flex-wrap:wrap; gap:14px;">
+                    <span th:if="${video.duration != null}">재생시간: <span th:text="${video.duration + '분'}"></span></span>
+                    <span th:if="${video.language != null and !video.language.isEmpty()}">언어: <span th:text="${video.language}"></span></span>
+                    <span th:if="${video.director != null and !video.director.isEmpty()}">감독: <span th:text="${video.director}"></span></span>
+                </div>
+                <p style="margin:0; white-space:pre-line;" th:text="${video.description != null and !video.description.isEmpty() ? video.description : '등록된 줄거리 설명이 없습니다.'}"></p>
+                <div th:if="${video.castMembers != null and !video.castMembers.isEmpty()}"
+                     style="margin-top:10px; font-size:0.83rem; color:var(--text-muted);">
+                    출연: <span style="color:var(--text-secondary);" th:text="${video.castMembers}"></span>
+                </div>
+            </div>
+
+            <section style="margin-top:24px;">
+                <h2 style="font-size:1.1rem; font-weight:800; margin:0 0 14px;">&#9733; 시청자 평점 &amp; 댓글</h2>
+
+                <div th:if="${isAuthenticated}" style="margin-bottom:18px; background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:12px; padding:14px 16px;">
+                    <div class="star-picker" id="starPicker" style="margin-bottom:8px;">
+                        <span style="font-size:0.84rem; color:var(--text-secondary); margin-right:6px;">별점:</span>
+                        <button type="button" data-val="1" class="active">&#9733;</button>
+                        <button type="button" data-val="2" class="active">&#9733;</button>
+                        <button type="button" data-val="3" class="active">&#9733;</button>
+                        <button type="button" data-val="4" class="active">&#9733;</button>
+                        <button type="button" data-val="5" class="active">&#9733;</button>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <input type="text" id="reviewInput" class="ott-input" style="flex:1; min-width:200px;"
+                               placeholder="댓글 및 한줄평을 남겨주세요..." maxlength="500">
+                        <button type="button" id="submitReviewBtn" class="ott-btn ott-btn-primary">등록</button>
+                    </div>
+                </div>
+
+                <div th:if="${!isAuthenticated}" class="ott-alert" style="background:rgba(255,255,255,0.05); margin-bottom:16px; font-size:0.88rem;">
+                    좋아요, 찜하기, 이어보기, 댓글 작성은 <a href="/members/login" style="color:var(--accent); font-weight:700;">로그인</a> 후 이용하실 수 있습니다.
+                </div>
+
+                <div id="reviewListContainer">
+                    <p style="color:var(--text-muted); font-size:0.9rem;">리뷰를 불러오는 중...</p>
+                </div>
+            </section>
         </div>
-        <div class="video-description" th:text="${video.description}"></div>
+
+        <aside>
+            <div class="yt-sidebar-title">
+                <span>다음 동영상</span>
+                <a href="/user/video/list" style="font-size:0.8rem; color:var(--text-muted); font-weight:500;">전체보기</a>
+            </div>
+            <div class="yt-upnext-list" th:if="${relatedVideos != null and !relatedVideos.isEmpty()}">
+                <a th:each="rel : ${relatedVideos}"
+                   href="#"
+                   th:data-token="${@idCipher.encryptId(rel.videoId)}"
+                   onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+                   class="yt-upnext-item">
+                    <div class="yt-upnext-thumb">
+                        <img th:src="@{/media/thumbnail/{f}(f=${rel.thumbnail_url})}" alt="">
+                        <span class="ott-card-duration" th:if="${rel.duration != null}" th:text="${rel.duration + '분'}">120분</span>
+                    </div>
+                    <div class="yt-upnext-info">
+                        <div class="yt-upnext-title" th:text="${rel.title}">제목</div>
+                        <div class="yt-upnext-meta" th:text="${rel.genre}">장르</div>
+                        <div class="yt-upnext-meta" th:text="'조회수 ' + ${rel.viewCount} + '회'">조회수 0회</div>
+                    </div>
+                </a>
+            </div>
+        </aside>
     </div>
 </div>
+
+<th:block layout:fragment="script">
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const root = document.getElementById('videoPageRoot');
+            const token = root.dataset.token;
+            const isAuthenticated = root.dataset.authenticated === 'true';
+            const lastPos = parseInt(root.dataset.lastPos || '0', 10);
+            const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+            const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+            const grid = document.getElementById('ytWatchGrid');
+            const theaterBtn = document.getElementById('theaterBtn');
+            theaterBtn.addEventListener('click', () => {
+                const on = grid.classList.toggle('theater-mode');
+                theaterBtn.classList.toggle('active', on);
+            });
+
+            const videoEl = document.getElementById('ott-player');
+            const useHls = root.dataset.useHls === 'true';
+            const hlsUrl = root.dataset.hlsUrl;
+            if (useHls && hlsUrl) {
+                if (window.Hls && Hls.isSupported()) {
+                    const hls = new Hls({maxBufferLength: 18, maxMaxBufferLength: 30, startPosition: (isAuthenticated && lastPos > 3) ? lastPos : -1});
+                    hls.loadSource(hlsUrl);
+                    hls.attachMedia(videoEl);
+                } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+                    videoEl.src = hlsUrl;
+                }
+            }
+
+            const player = new Plyr('#ott-player', {
+                controls: ['play-large', 'rewind', 'play', 'fast-forward', 'progress', 'current-time', 'duration', 'mute', 'volume', 'captions', 'settings', 'pip', 'fullscreen'],
+                settings: ['captions', 'quality', 'speed'],
+                speed: {selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2]},
+                keyboard: {focused: true, global: false}
+            });
+
+            if (isAuthenticated && lastPos > 3 && !useHls) {
+                player.once('loadedmetadata', () => {
+                    if (player.duration && lastPos < player.duration - 3) {
+                        player.currentTime = lastPos;
+                    }
+                });
+            }
+
+            let lastSavedSec = -1;
+            function saveProgress() {
+                if (!isAuthenticated || !player.duration) return;
+                const cur = Math.floor(player.currentTime || 0);
+                const total = Math.floor(player.duration || 0);
+                if (cur === lastSavedSec || total <= 0) return;
+                lastSavedSec = cur;
+                const body = new URLSearchParams({token, currentSeconds: cur, totalSeconds: total});
+                fetch('/api/history/progress', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body
+                }).catch(() => {});
+            }
+
+            setInterval(() => { if (!player.paused) saveProgress(); }, 5000);
+            player.on('pause', saveProgress);
+            player.on('ended', saveProgress);
+            window.addEventListener('beforeunload', saveProgress);
+
+            const likeBtn = document.getElementById('likeBtn');
+            likeBtn.addEventListener('click', () => {
+                if (!isAuthenticated) { window.location.href = '/members/login'; return; }
+                const liked = likeBtn.dataset.liked === '1';
+                fetch(liked ? '/user/cancelLike' : '/user/like', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token})
+                })
+                .then(r => r.json())
+                .then(state => {
+                    likeBtn.dataset.liked = String(state);
+                    likeBtn.classList.toggle('active', state === 1);
+                    return fetch('/user/likeCount', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                        body: new URLSearchParams({token})
+                    }).then(r => r.json());
+                })
+                .then(cnt => { document.getElementById('likeCount').textContent = cnt; });
+            });
+
+            const watchlistBtn = document.getElementById('watchlistBtn');
+            watchlistBtn.addEventListener('click', () => {
+                if (!isAuthenticated) { window.location.href = '/members/login'; return; }
+                fetch('/api/watchlist/toggle', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token})
+                })
+                .then(r => r.json())
+                .then(data => {
+                    const saved = !!data.inWatchlist;
+                    watchlistBtn.dataset.saved = String(saved);
+                    watchlistBtn.classList.toggle('active', saved);
+                    document.getElementById('watchlistLabel').textContent = saved ? '✓ 찜함' : '+ 찜하기';
+                });
+            });
+
+            let selectedRating = 5;
+            const starButtons = document.querySelectorAll('#starPicker button');
+            starButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedRating = parseInt(btn.dataset.val, 10);
+                    starButtons.forEach(b => b.classList.toggle('active', parseInt(b.dataset.val, 10) <= selectedRating));
+                });
+            });
+
+            function loadReviews() {
+                fetch('/api/videos/reviews/list', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token})
+                })
+                    .then(r => r.json())
+                    .then(list => {
+                        const container = document.getElementById('reviewListContainer');
+                        container.innerHTML = '';
+                        document.getElementById('reviewCountText').textContent = list.length;
+                        if (list.length > 0) {
+                            const avg = (list.reduce((s, x) => s + x.rating, 0) / list.length).toFixed(1);
+                            document.getElementById('avgRatingText').textContent = avg;
+                        } else {
+                            document.getElementById('avgRatingText').textContent = '0.0';
+                            const empty = document.createElement('p');
+                            empty.style.color = 'var(--text-muted)';
+                            empty.textContent = '아직 작성된 리뷰가 없습니다.';
+                            container.appendChild(empty);
+                            return;
+                        }
+
+                        list.forEach(r => {
+                            const card = document.createElement('div');
+                            card.className = 'review-card';
+
+                            const top = document.createElement('div');
+                            top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;';
+
+                            const left = document.createElement('div');
+                            const userEl = document.createElement('strong');
+                            userEl.textContent = r.username + ' ';
+                            const stars = document.createElement('span');
+                            stars.style.color = '#fbbf24';
+                            stars.textContent = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+                            left.appendChild(userEl);
+                            left.appendChild(stars);
+
+                            const right = document.createElement('div');
+                            right.style.cssText = 'display:flex; align-items:center; gap:8px;';
+                            const dateEl = document.createElement('small');
+                            dateEl.style.color = 'var(--text-muted)';
+                            dateEl.textContent = r.createdAt || '';
+                            right.appendChild(dateEl);
+
+                            if (r.canDelete) {
+                                const delBtn = document.createElement('button');
+                                delBtn.type = 'button';
+                                delBtn.className = 'ott-btn ott-btn-danger';
+                                delBtn.style.cssText = 'padding:2px 9px; font-size:0.75rem;';
+                                delBtn.textContent = '삭제';
+                                delBtn.addEventListener('click', () => {
+                                    fetch('/api/reviews/delete', {
+                                        method: 'POST',
+                                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                                        body: new URLSearchParams({token: r.token})
+                                    }).then(() => loadReviews());
+                                });
+                                right.appendChild(delBtn);
+                            }
+
+                            top.appendChild(left);
+                            top.appendChild(right);
+
+                            const body = document.createElement('p');
+                            body.style.cssText = 'margin:0; color:#d4dce8; font-size:0.9rem;';
+                            body.textContent = r.content;
+
+                            card.appendChild(top);
+                            card.appendChild(body);
+                            container.appendChild(card);
+                        });
+                    });
+            }
+
+            const submitReviewBtn = document.getElementById('submitReviewBtn');
+            if (submitReviewBtn) {
+                submitReviewBtn.addEventListener('click', () => {
+                    const input = document.getElementById('reviewInput');
+                    const content = input.value.trim();
+                    if (!content) return;
+                    fetch('/api/videos/reviews/add', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                        body: new URLSearchParams({token, rating: selectedRating, content})
+                    }).then(r => { if (r.ok) { input.value = ''; loadReviews(); } });
+                });
+            }
+
+            loadReviews();
+        });
+    </script>
+</th:block>
 </body>
 </html>
