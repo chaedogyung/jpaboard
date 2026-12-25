@@ -3,207 +3,96 @@
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
 <head>
-    <title>동영상 리스트</title>
-    <link rel="stylesheet" th:href="@{/css/video/videoList.css}">
-    <th:block layout:fragment="script">
-        <script th:inline="javascript">
-            $(document).ready(function () {
-                // video_id 기준으로 내림차순 정렬
-                var sortedVideos = $('.video-card').sort(function (a, b) {
-                    var videoIdA = $(a).data('video-id');
-                    var videoIdB = $(b).data('video-id');
-                    return videoIdB - videoIdA; // 내림차순
-                });
-
-                // 정렬된 비디오 카드를 다시 .video-grid에 추가
-                $('.video-grid').html(sortedVideos);
-            });
-        </script>
-        <script th:inline="javascript">
-            document.addEventListener('DOMContentLoaded', function () {
-                const track = document.getElementById('slideTrack');
-                const slides = track.children;
-                const dots = document.querySelectorAll('.dot');
-                const prevBtn = document.getElementById('prevBtn');
-                const nextBtn = document.getElementById('nextBtn');
-                const slider = document.getElementById('customSlider');
-
-                let index = 0;
-                const slideCount = slides.length;
-                let interval;
-
-                function updateSlidePosition() {
-                    track.style.transform = `translateX(-${index * 100}%)`;
-                    dots.forEach(dot => dot.classList.remove('active'));
-                    if (dots[index]) {
-                        dots[index].classList.add('active');
-                    }
-                }
-
-                function showNextSlide() {
-                    index = (index + 1) % slideCount;
-                    updateSlidePosition();
-                }
-
-                function showPrevSlide() {
-                    index = (index - 1 + slideCount) % slideCount;
-                    updateSlidePosition();
-                }
-
-                function startAutoSlide() {
-                    interval = setInterval(showNextSlide, 3000);
-                }
-
-                function stopAutoSlide() {
-                    clearInterval(interval);
-                }
-
-                // 버튼 이벤트
-                nextBtn.addEventListener('click', showNextSlide);
-                prevBtn.addEventListener('click', showPrevSlide);
-
-                // dot 클릭 이벤트
-                dots.forEach((dot, dotIndex) => {
-                    dot.addEventListener('click', () => {
-                        index = dotIndex;
-                        updateSlidePosition();
-                    });
-                });
-
-                // hover 시 슬라이드 멈춤/재생
-                slider.addEventListener('mouseenter', stopAutoSlide);
-                slider.addEventListener('mouseleave', startAutoSlide);
-
-                // 초기 시작
-                updateSlidePosition();
-                startAutoSlide();
-            });
-        </script>
-    </th:block>
-    <style>
-        .custom-slider {
-            position: relative;
-            overflow: hidden;
-            width: 100%;
-        }
-
-        .slide-track {
-            display: flex;
-            transition: transform 0.5s ease-in-out;
-        }
-
-        .slide {
-            min-width: 100%;
-        }
-
-        .wide-image {
-            width: 100%;
-            height: auto;
-            aspect-ratio: 16 / 5;
-            object-fit: cover;
-        }
-
-        .slider-button {
-            position: absolute;
-            top: 50%;
-            transform: translateY(-50%);
-            background-color: rgba(0, 0, 0, 0.5);
-            border: none;
-            color: white;
-            font-size: 2rem;
-            padding: 0.5rem 1rem;
-            cursor: pointer;
-            z-index: 2;
-        }
-
-        .prev {
-            left: 10px;
-        }
-
-        .next {
-            right: 10px;
-        }
-
-        .slider-dots {
-            position: absolute;
-            bottom: 15px;
-            width: 100%;
-            text-align: center;
-        }
-
-        .dot {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            margin: 0 5px;
-            background-color: #bbb;
-            border-radius: 50%;
-            cursor: pointer;
-        }
-
-        .dot.active {
-            background-color: #717171;
-        }
-    </style>
+    <title>전체 콘텐츠</title>
 </head>
 <body>
-<div layout:fragment="content">
-    <header>
-        <h1>등록된 동영상</h1>
-    </header>
-
-
-    <!-- 슬라이드 배너 -->
-    <div class="custom-slider" id="customSlider">
-        <div class="slide-track" id="slideTrack">
-            <div class="slide" th:each="video, iterStat : ${videos}" th:data-index="${iterStat.index}">
-                <a th:href="@{{videoId}(videoId=${video.videoId})}">
-                    <img th:src="@{/images/{thumbnail_url}(thumbnail_url=${video.thumbnail_url})}"
-                         alt="썸네일" class="wide-image">
-                </a>
-            </div>
+<div layout:fragment="content" class="ott-container"
+     id="catalogRoot"
+     th:data-genre="${selectedGenre}"
+     th:data-type="${selectedType}"
+     th:data-sort="${selectedSort}">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h1 style="font-size:1.8rem; font-weight:900; margin:0 0 6px;">전체 콘텐츠 탐색</h1>
+            <p style="margin:0; color:var(--text-secondary); font-size:0.92rem;">장르와 유형별로 원하는 작품을 찾아보세요.</p>
         </div>
-
-        <!-- Prev / Next 버튼 -->
-        <button class="slider-button prev" id="prevBtn">&#10094;</button>
-        <button class="slider-button next" id="nextBtn">&#10095;</button>
-
-        <!-- Pagination Dots -->
-        <div class="slider-dots" id="sliderDots">
-            <span th:each="video, iterStat : ${videos}" class="dot"
-                  th:classappend="${iterStat.index == 0} ? ' active'"></span>
+        <div style="display:flex; gap:8px;">
+            <a href="#" class="filter-pill" th:classappend="${selectedSort == 'latest'} ? ' active'"
+               onclick="return filterCatalog(null, null, 'latest')">최신순</a>
+            <a href="#" class="filter-pill" th:classappend="${selectedSort == 'popular'} ? ' active'"
+               onclick="return filterCatalog(null, null, 'popular')">인기순</a>
         </div>
     </div>
 
-    <!-- videos가 null이거나 비어있을 때 문구 표시 -->
-    <div th:if="${videos == null or videos.isEmpty()}" class="video-grid">
-        <p class="no-content-message">등록된 동영상이 없습니다.</p>
+    <div class="filter-bar">
+        <div class="filter-pills">
+            <a href="#" class="filter-pill" th:classappend="${selectedGenre == 'ALL'} ? ' active'"
+               onclick="return filterCatalog('ALL', null, null)">전체 장르</a>
+            <a th:each="g : ${genres}"
+               href="#"
+               th:data-genre="${g.genrename}"
+               onclick="return filterCatalog(this.dataset.genre, null, null)"
+               th:text="${g.genrename}"
+               class="filter-pill"
+               th:classappend="${selectedGenre == g.genrename} ? ' active'">장르</a>
+        </div>
+
+        <div class="filter-pills">
+            <a href="#" class="filter-pill" th:classappend="${selectedType == 'ALL'} ? ' active'"
+               onclick="return filterCatalog(null, 'ALL', null)">전체</a>
+            <a href="#" class="filter-pill" th:classappend="${selectedType == 'MOVIE'} ? ' active'"
+               onclick="return filterCatalog(null, 'MOVIE', null)">영화</a>
+            <a href="#" class="filter-pill" th:classappend="${selectedType == 'SERIES'} ? ' active'"
+               onclick="return filterCatalog(null, 'SERIES', null)">시리즈</a>
+        </div>
     </div>
 
-    <!-- videos가 있을 때만 동영상 목록을 출력 -->
-    <div th:if="${videos != null and !videos.isEmpty()}" class="video-grid">
-        <!-- 각 비디오 카드 -->
-        <div class="video-card" th:each="video : ${videos}" th:data-video-id="${video.videoId}">
-            <!-- 비디오 썸네일 -->
-            <div class="video-thumbnail">
-                <a th:href="@{{videoId}(videoId=${video.videoId})}">
-                    <img th:src="@{/images/{thumbnail_url}(thumbnail_url=${video.thumbnail_url})}" alt="썸네일">
-                </a>
-            </div>
-            <!-- 비디오 정보 -->
-            <div class="video-info">
-                <!-- 제목 -->
-                <div class="video-title" th:text="${video.title}"></div>
-                <!-- 메타 정보 -->
-                <div class="video-meta">
-                    장르: <span th:text="${video.genre}"></span><br>
-                    출시일: <span th:text="${video.release_date}"></span>
+    <div th:if="${videos == null or videos.isEmpty()}" class="ott-panel" style="text-align:center; padding:60px;">
+        <p style="color:var(--text-secondary); margin-bottom:16px;">해당 조건에 맞는 콘텐츠가 없습니다.</p>
+        <a href="/user/video/list" class="ott-btn ott-btn-primary">전체 콘텐츠 보기</a>
+    </div>
+
+    <div th:if="${videos != null and !videos.isEmpty()}" class="ott-grid">
+        <a th:each="video : ${videos}"
+           href="#"
+           th:data-token="${@idCipher.encryptId(video.videoId)}"
+           onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+           class="ott-card">
+            <div class="ott-card-thumb">
+                <img th:src="@{/media/thumbnail/{f}(f=${video.thumbnail_url})}" alt="">
+                <div class="ott-card-overlay">
+                    <div class="ott-play-circle">&#9654;</div>
                 </div>
-                <!-- 설명 -->
-                <div class="video-description" th:text="${video.description}"></div>
+                <span class="ott-card-quality" th:text="${video.videoQuality}">FHD</span>
+                <span class="ott-card-duration" th:if="${video.duration != null}" th:text="${video.duration + '분'}">120분</span>
             </div>
-        </div>
+            <div class="ott-card-body">
+                <h3 class="ott-card-title" th:text="${video.title}">제목</h3>
+                <div class="ott-card-meta">
+                    <span th:text="${video.genre}">장르</span>
+                    <span>&middot;</span>
+                    <span th:text="${video.age_rating}">15+</span>
+                    <span>&middot;</span>
+                    <span th:text="'조회 ' + ${video.viewCount}">조회 0</span>
+                </div>
+                <p style="margin:8px 0 0; font-size:0.82rem; color:var(--text-muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;"
+                   th:text="${video.description}"></p>
+            </div>
+        </a>
     </div>
 </div>
+
+<th:block layout:fragment="script">
+    <script>
+        function filterCatalog(genre, type, sort) {
+            const root = document.getElementById('catalogRoot');
+            return ottPost('/user/video/list', {
+                genre: genre !== null ? genre : root.dataset.genre,
+                type: type !== null ? type : root.dataset.type,
+                sort: sort !== null ? sort : root.dataset.sort
+            });
+        }
+    </script>
+</th:block>
 </body>
 </html>
