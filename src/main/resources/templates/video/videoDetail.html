@@ -4,9 +4,8 @@
       layout:decorate="~{layouts/layout1}">
 <head>
     <title th:text="${video.title}">동영상 상세</title>
-    <link rel="stylesheet" href="https://cdn.plyr.io/3.7.8/plyr.css"/>
-    <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    <!-- 공통 플레이어 라이브러리 (Plyr + HLS.js) -->
+    <th:block th:replace="~{common/common-assets :: playerAssets}"></th:block>
     <style>
         .star-picker button {
             background: none;
@@ -161,34 +160,16 @@
             const token = root.dataset.token;
             const isAuthenticated = root.dataset.authenticated === 'true';
             const lastPos = parseInt(root.dataset.lastPos || '0', 10);
-            const csrfToken = document.querySelector('meta[name="_csrf"]').content;
-            const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
-
-            const grid = document.getElementById('ytWatchGrid');
-            const theaterBtn = document.getElementById('theaterBtn');
-            theaterBtn.addEventListener('click', () => {
-                const on = grid.classList.toggle('theater-mode');
-                theaterBtn.classList.toggle('active', on);
-            });
-
-            const videoEl = document.getElementById('ott-player');
             const useHls = root.dataset.useHls === 'true';
-            const hlsUrl = root.dataset.hlsUrl;
-            if (useHls && hlsUrl) {
-                if (window.Hls && Hls.isSupported()) {
-                    const hls = new Hls({maxBufferLength: 18, maxMaxBufferLength: 30, startPosition: (isAuthenticated && lastPos > 3) ? lastPos : -1});
-                    hls.loadSource(hlsUrl);
-                    hls.attachMedia(videoEl);
-                } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
-                    videoEl.src = hlsUrl;
-                }
-            }
 
-            const player = new Plyr('#ott-player', {
-                controls: ['play-large', 'rewind', 'play', 'fast-forward', 'progress', 'current-time', 'duration', 'mute', 'volume', 'captions', 'settings', 'pip', 'fullscreen'],
-                settings: ['captions', 'quality', 'speed'],
-                speed: {selected: 1, options: [0.5, 0.75, 1, 1.25, 1.5, 2]},
-                keyboard: {focused: true, global: false}
+            // 공통 플레이어(Plyr + HLS.js + 영화관 모드) 초기화
+            const player = initOttPlayer({
+                selector: '#ott-player',
+                gridId: 'ytWatchGrid',
+                theaterBtnId: 'theaterBtn',
+                useHls: useHls,
+                hlsUrl: root.dataset.hlsUrl,
+                startPosition: isAuthenticated ? lastPos : 0
             });
 
             if (isAuthenticated && lastPos > 3 && !useHls) {
@@ -207,11 +188,7 @@
                 if (cur === lastSavedSec || total <= 0) return;
                 lastSavedSec = cur;
                 const body = new URLSearchParams({token, currentSeconds: cur, totalSeconds: total});
-                fetch('/api/history/progress', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                    body
-                }).catch(() => {});
+                ottFetchPost('/api/history/progress', {token, currentSeconds: cur, totalSeconds: total}).catch(() => {});
             }
 
             setInterval(() => { if (!player.paused) saveProgress(); }, 5000);
@@ -223,20 +200,12 @@
             likeBtn.addEventListener('click', () => {
                 if (!isAuthenticated) { window.location.href = '/members/login'; return; }
                 const liked = likeBtn.dataset.liked === '1';
-                fetch(liked ? '/user/cancelLike' : '/user/like', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                    body: new URLSearchParams({token})
-                })
+                ottFetchPost(liked ? '/user/cancelLike' : '/user/like', {token})
                 .then(r => r.json())
                 .then(state => {
                     likeBtn.dataset.liked = String(state);
                     likeBtn.classList.toggle('active', state === 1);
-                    return fetch('/user/likeCount', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                        body: new URLSearchParams({token})
-                    }).then(r => r.json());
+                    return ottFetchPost('/user/likeCount', {token}).then(r => r.json());
                 })
                 .then(cnt => { document.getElementById('likeCount').textContent = cnt; });
             });
@@ -244,11 +213,7 @@
             const watchlistBtn = document.getElementById('watchlistBtn');
             watchlistBtn.addEventListener('click', () => {
                 if (!isAuthenticated) { window.location.href = '/members/login'; return; }
-                fetch('/api/watchlist/toggle', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                    body: new URLSearchParams({token})
-                })
+                ottFetchPost('/api/watchlist/toggle', {token})
                 .then(r => r.json())
                 .then(data => {
                     const saved = !!data.inWatchlist;
@@ -268,11 +233,7 @@
             });
 
             function loadReviews() {
-                fetch('/api/videos/reviews/list', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                    body: new URLSearchParams({token})
-                })
+                ottFetchPost('/api/videos/reviews/list', {token})
                     .then(r => r.json())
                     .then(list => {
                         const container = document.getElementById('reviewListContainer');
@@ -320,11 +281,7 @@
                                 delBtn.style.cssText = 'padding:2px 9px; font-size:0.75rem;';
                                 delBtn.textContent = '삭제';
                                 delBtn.addEventListener('click', () => {
-                                    fetch('/api/reviews/delete', {
-                                        method: 'POST',
-                                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                                        body: new URLSearchParams({token: r.token})
-                                    }).then(() => loadReviews());
+                                    ottFetchPost('/api/reviews/delete', {token: r.token}).then(() => loadReviews());
                                 });
                                 right.appendChild(delBtn);
                             }
@@ -349,11 +306,8 @@
                     const input = document.getElementById('reviewInput');
                     const content = input.value.trim();
                     if (!content) return;
-                    fetch('/api/videos/reviews/add', {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
-                        body: new URLSearchParams({token, rating: selectedRating, content})
-                    }).then(r => { if (r.ok) { input.value = ''; loadReviews(); } });
+                    ottFetchPost('/api/videos/reviews/add', {token, rating: selectedRating, content})
+                        .then(r => { if (r.ok) { input.value = ''; loadReviews(); } });
                 });
             }
 
