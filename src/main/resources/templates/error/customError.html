@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/layout1}">
+<head>
+    <title>오류 안내</title>
+</head>
+<body>
+<div layout:fragment="content" class="ott-container" style="max-width:680px; text-align:center; padding-top:80px;">
+    <div class="ott-panel">
+        <div style="font-size:3.5rem; font-weight:900; color:var(--accent);" th:text="${statusCode ?: 400}">403</div>
+        <h2 style="margin:10px 0 12px; font-weight:800;" th:text="${errorTitle ?: '요청을 처리할 수 없습니다'}">오류</h2>
+        <p style="color:var(--text-secondary); margin-bottom:28px;" th:text="${errorMessage}">잘못된 요청입니다.</p>
+        <a href="/" class="ott-btn ott-btn-primary">홈으로 돌아가기</a>
+    </div>
+</div>
+</body>
+</html>
