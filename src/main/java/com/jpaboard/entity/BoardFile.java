@@ -33,7 +33,7 @@ public class BoardFile {
     @Column(name = "ORG_FILE_NAME", nullable = false, length = 260)
     private String orgFileName; // 원본 파일 이름
 
-    @Column(name = "STORED_FILE_NAME", nullable = false, length = 36)
+    @Column(name = "STORED_FILE_NAME", nullable = false, length = 100)
     private String storedFileName; // 변경된 파일 이름
 
     @Column(name = "FILE_SIZE")
