@@ -4,106 +4,113 @@
       layout:decorate="~{layouts/layout1}">
 <head>
     <title>동영상 등록</title>
-    <script src="https://code.jquery.com/jquery-3.6.4.min.js"></script>
-    <link rel="stylesheet" th:href="@{/css/video/videoForm.css}">
-    <script th:inline="javascript">
-        $(document).ready(function () {
-            genres();
-            function genres() {
-                $.ajax({
-                    url: '/user/genres', // 장르 목록을 가져오는 API
-                    type: 'GET',
-                    success: function (data) {
-                        let $genreSelect = $('#genre');
-                        $genreSelect.empty(); // 기존 옵션 제거
-                        $genreSelect.append('<option value="">-- 장르를 선택하세요 --</option>'); // 기본값 추가
-
-                        data.forEach(function (genre) {
-                            $genreSelect.append(`<option value="${genre.genrecode}">${genre.genrename}</option>`);
-                        });
-                    },
-                    error: function (xhr, status, error) {
-                        console.error('장르 데이터를 로드하는 중 오류 발생:', error);
-                    }
-                });
-            }
-        });
-    </script>
 </head>
 <body>
-<div layout:fragment="content">
-    <!-- 오류 메시지 출력 -->
-    <div th:if="${error}" style="color: red;">
-        <p th:text="${error}"></p>
-    </div>
-    <div class="form-container">
-        <h1>동영상 등록</h1>
-        <form method="post" th:action="@{/user/video/new}" enctype="multipart/form-data">
-            <!-- 동영상 파일 -->
-            <div class="mb-3">
-                <label th:for="videoFile" class="form-label">동영상 파일:</label>
-                <input class="form-control" type="file" id="videoFile" name="videoFile" required>
+<div layout:fragment="content" class="ott-container" style="max-width:780px;">
+    <h1 style="font-size:1.75rem; font-weight:900; margin-bottom:20px;">새 OTT 콘텐츠 등록</h1>
+
+    <div th:if="${error}" class="ott-alert ott-alert-error" th:text="${error}"></div>
+
+    <div class="ott-panel">
+        <form method="post" th:action="@{/user/video/new}" enctype="multipart/form-data" style="display:grid; gap:16px;">
+            <div>
+                <label class="ott-label" for="title">제목 *</label>
+                <input class="ott-input" type="text" id="title" name="title" required>
             </div>
 
-            <!-- 자막 파일 -->
-            <div class="mb-3">
-                <label th:for="subtitles" class="form-label">자막 파일 (.vtt):</label>
-                <input class="form-control" type="file" id="subtitles" name="subtitles" accept=".vtt">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="genre">장르 *</label>
+                    <select class="ott-select" id="genre" name="genre" required>
+                        <option value="">-- 장르 선택 --</option>
+                        <option th:each="g : ${genres}" th:value="${g.genrename}" th:text="${g.genrename}"></option>
+                    </select>
+                </div>
+                <div>
+                    <label class="ott-label" for="contentType">콘텐츠 유형</label>
+                    <select class="ott-select" id="contentType" name="contentType">
+                        <option value="MOVIE">영화 (MOVIE)</option>
+                        <option value="SERIES">시리즈 (SERIES)</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- 썸네일 이미지 파일 -->
-            <div class="mb-3">
-                <label th:for="thumbnailFile" class="form-label">썸네일 이미지 파일 (.jpg, .jpeg, .png):</label>
-                <input class="form-control" type="file" id="thumbnailFile" name="thumbnailFile"
-                       accept=".jpg,.jpeg,.png">
+            <div>
+                <label class="ott-label" for="description">줄거리 / 설명</label>
+                <textarea class="ott-textarea" id="description" name="description" rows="4"></textarea>
             </div>
 
-            <!-- 제목 -->
-            <div class="mb-3">
-                <label th:for="title" class="form-label">제목:</label>
-                <input class="form-control" type="text" id="title" name="title" required>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="release_date">출시일</label>
+                    <input class="ott-input" type="date" id="release_date" name="release_date">
+                </div>
+                <div>
+                    <label class="ott-label" for="duration">재생 시간 (분) *</label>
+                    <input class="ott-input" type="number" id="duration" name="duration" value="110" min="1" required>
+                </div>
+                <div>
+                    <label class="ott-label" for="age_rating">연령 등급</label>
+                    <select class="ott-select" id="age_rating" name="age_rating">
+                        <option value="ALL">전체 관람가</option>
+                        <option value="12+">12+</option>
+                        <option value="15+" selected>15+</option>
+                        <option value="19+">19+</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- 설명 -->
-            <div class="mb-3">
-                <label th:for="description" class="form-label">설명:</label>
-                <textarea class="form-control" id="description" name="description" rows="4"></textarea>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="director">감독</label>
+                    <input class="ott-input" type="text" id="director" name="director">
+                </div>
+                <div>
+                    <label class="ott-label" for="videoQuality">화질</label>
+                    <select class="ott-select" id="videoQuality" name="videoQuality">
+                        <option value="4K UHD">4K UHD</option>
+                        <option value="FHD 1080p" selected>FHD 1080p</option>
+                        <option value="HD 720p">HD 720p</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- 장르 -->
-            <div class="mb-3">
-                <label th:for="genre" class="form-label">장르:</label>
-                <select class="form-control" id="genre" name="genre">
-                    <option value="">-- 장르를 선택하세요 --</option>
-                </select>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="castMembers">출연진</label>
+                    <input class="ott-input" type="text" id="castMembers" name="castMembers" placeholder="쉼표로 구분">
+                </div>
+                <div>
+                    <label class="ott-label" for="language">언어</label>
+                    <input class="ott-input" type="text" id="language" name="language" value="한국어">
+                </div>
             </div>
 
-            <!-- 출시일 -->
-            <div class="mb-3">
-                <label th:for="releaseDate" class="form-label">출시일:</label>
-                <input class="form-control" type="date" id="release_date" name="release_date">
+            <div>
+                <label class="ott-label" for="videoFile">동영상 파일 (.mp4, .webm, .mkv, .mov) *</label>
+                <input class="ott-input" type="file" id="videoFile" name="videoFile" accept=".mp4,.webm,.mkv,.mov" required>
             </div>
 
-            <!-- 길이 -->
-            <div class="mb-3">
-                <label th:for="duration" class="form-label">길이 (분):</label>
-                <input class="form-control" type="number" id="duration" name="duration" required>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div>
+                    <label class="ott-label" for="thumbnailFile">썸네일 이미지 (.jpg, .png, .webp)</label>
+                    <input class="ott-input" type="file" id="thumbnailFile" name="thumbnailFile" accept=".jpg,.jpeg,.png,.webp">
+                </div>
+                <div>
+                    <label class="ott-label" for="subtitles">자막 파일 (.vtt)</label>
+                    <input class="ott-input" type="file" id="subtitles" name="subtitles" accept=".vtt">
+                </div>
             </div>
 
-            <!-- 언어 -->
-            <div class="mb-3">
-                <label th:for="language" class="form-label">언어:</label>
-                <input class="form-control" type="text" id="language" name="language">
-            </div>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.92rem;">
+                <input type="checkbox" name="featured" value="true">
+                메인 히어로 배너에 노출 (Featured)
+            </label>
 
-            <!-- 연령 등급 -->
-            <div class="mb-3">
-                <label th:for="ageRating" class="form-label">연령 등급:</label>
-                <input class="form-control" type="text" id="age_rating" name="age_rating">
+            <div style="display:flex; gap:10px; margin-top:8px;">
+                <button type="submit" class="ott-btn ott-btn-primary">콘텐츠 등록</button>
+                <a href="/user/video/manage" class="ott-btn ott-btn-ghost">취소</a>
             </div>
-
-            <!-- 등록 버튼 -->
-            <button type="submit" class="btn-submit">등록</button>
         </form>
     </div>
 </div>
