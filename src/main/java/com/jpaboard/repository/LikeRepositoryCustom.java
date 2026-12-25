@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface LikeRepositoryCustom {
     int deleteLikeByUserIdAndVideoId(String userId, Long videoId);
-    List<Videos> getVideoLikeList();
+    List<Videos> getVideoLikeList(String userId);
 }
