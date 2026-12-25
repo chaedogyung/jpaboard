@@ -122,10 +122,10 @@ public class VideoTranscodeService {
     }
 
     /**
-     * Generates a complete VOD HLS playlist (.m3u8) with exact full duration so the browser
-     * displays the entire movie timeline immediately and supports instant seeking anywhere.
+     * 전체 러닝타임이 포함된 VOD HLS 플레이리스트(.m3u8)를 생성합니다.
+     * - 각 세그먼트 요청마다 세션/UA 바인딩된 서명 스트림 토큰(?st=...)을 강제하여 다운로더 무단 수집을 차단합니다.
      */
-    public String generateVodPlaylist(Path videoPath) {
+    public String generateVodPlaylist(Path videoPath, String encodedStreamToken) {
         double totalDuration = getDurationSeconds(videoPath);
         if (totalDuration <= 0) {
             totalDuration = 3600.0;
@@ -144,7 +144,7 @@ public class VideoTranscodeService {
             double segDur = Math.min(SEGMENT_DURATION, totalDuration - start);
             if (segDur <= 0.05) break;
             sb.append(String.format(Locale.US, "#EXTINF:%.3f,\n", segDur));
-            sb.append("seg_").append(i).append(".ts\n");
+            sb.append("seg_").append(i).append(".ts?st=").append(encodedStreamToken).append("\n");
         }
         sb.append("#EXT-X-ENDLIST\n");
         return sb.toString();
