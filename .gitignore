@@ -14,10 +14,11 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
+out/
 
 ### NetBeans ###
 /nbproject/private/
@@ -32,5 +33,32 @@ build/
 ### VS Code ###
 .vscode/
 
-# Media uploads & caches (exclude from Git and IDE indexing)
+### OS & Temp Files ###
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.swp
+*~
+
+### Logs & Local Databases ###
+logs/
+*.log
+*.mv.db
+*.trace.db
+
+### Local Environment & Secrets ###
+.env
+.env.*
+application-local.properties
+application-secret.properties
+
+### Media Uploads & HLS Caches ###
 uploads/
+hls-cache/
+*.mp4
+*.mkv
+*.avi
+*.ts
+*.m3u8
