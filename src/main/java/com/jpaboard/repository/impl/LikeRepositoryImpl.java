@@ -28,16 +28,21 @@ public class LikeRepositoryImpl implements LikeRepositoryCustom {
                 )
                 .execute();
 
-        return (int) deletedCount; // 삭제된 행 수 반환
+        return (int) deletedCount;
     }
 
     @Override
     @Transactional
-    public List<Videos> getVideoLikeList() {
+    public List<Videos> getVideoLikeList(String userId) {
         QVideoLikes videoLikes = QVideoLikes.videoLikes;
         QVideos videos = QVideos.videos;
 
-
-        return List.of();
+        return queryFactory
+                .select(videos)
+                .from(videoLikes)
+                .join(videoLikes.video, videos)
+                .where(videoLikes.userid.userid.eq(userId))
+                .orderBy(videoLikes.liked_at.desc())
+                .fetch();
     }
 }
