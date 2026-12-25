@@ -1,449 +1,160 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-    layout:decorate="~{layouts/layout1}">
-
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/layout1}">
 <head>
-    <meta charset="UTF-8">
-    <title>게시판</title>
-    <!-- CSS -->
-    <link rel="stylesheet" th:href="@{/css/board/readView.css}">
-    <th:block layout:fragment="script">
-        <script th:inline="javascript">
-            $(document).ready(function () {
-                startReplyList();
-                // 댓글 작성
-                $('.replyWriteBtn').on('click', function () {
-                    var bno = $('#bno').val();
-                    var reWriter = $('#reWriter').val();
-                    var reContent = $('#reContent').val();
-                    var csrfToken = $("input[name='_csrf']").val();  // Get CSRF token
-                    $.ajax({
-                        url: '/board/replyWrite', // Ensure the URL starts from the root
-                        type: 'post',
-                        data: {
-                            bno,
-                            reWriter,
-                            reContent
-                        },
-                        headers: {
-                            'X-CSRF-TOKEN': csrfToken  // Include CSRF token in the header
-                        },
-                        success: function () {
-                            startReplyList();
-                        },
-                        error: function (xhr, status, error) {
-                            console.error("Error occurred while fetching replies: ", error);
-                            // Optionally, show an error message
-                        }
-                    });
-                })
-            })
-
-            // 댓글 목록 불러오기 (답글 포함)
-            function startReplyList() {
-                var useremail = [[${ useremail }]];
-                $.ajax({
-                    url: '/board/replyList',
-                    type: 'GET',
-                    data: { bno: $('#bno').val() },
-                    success: function (data) {
-                        if (data && data.length > 0) {
-                            $('.replyList').empty(); // 기존 댓글 목록 초기화
-                            $('#noContentMessage').hide();
-
-                            var replyMap = {}; // 부모 댓글 기준으로 답글을 그룹화
-                            data.forEach(function (reply) {
-                                if (reply.parentReRno != null) {
-                                    if (!replyMap[reply.parentReRno]) {
-                                        replyMap[reply.parentReRno] = [];
-                                    }
-                                    replyMap[reply.parentReRno].push(reply);
-                                }
-                            });
-
-                            // 최상위 댓글 목록 생성
-                            data.forEach(function (reply) {
-                                if (reply.parentReRno == null || reply.parentReRno === '') {
-                                    var buttons = '';
-                                    if (reply.reWriter === useremail) {
-                                        buttons = `
-                                            <div class="reply-footer">
-                                                <button type="button" class="replyUpdateBtn btn btn-sm btn-warning">수정</button>
-                                                <button type="button" class="replyDeleteBtn btn btn-sm btn-danger" data-rno="${reply.reRno}">삭제</button>
-                                            </div>`;
-                                    }
-
-                                    var replyItem = $(`
-                                        <li class="reply-item" data-rno="${reply.reRno}">
-                                            <div class="reply-card">
-                                                <div class="reply-header">
-                                                    <div class="reply-writer">작성자: <strong>${reply.reWriter}</strong></div>
-                                                    <div class="reply-date">${new Date(reply.reRegDate).toLocaleDateString()}</div>
-                                                </div>
-                                                <div class="reply-body">
-                                                    <p class="reply-text top">${reply.reContent}</p>
-                                                </div>
-                                                ${buttons}
-                                                <button type="button" class="replyReplyBtn btn btn-sm btn-primary">답글</button>
-                                                <button type="button" class="replyReplyShow btn btn-sm btn-primary" style="display: ${replyMap[reply.reRno] && replyMap[reply.reRno].length > 0 ? 'inline-block' : 'none'};">답글 보이기</button>
-                                                <div class="reply-reply-section" style="display:none;"></div>
-                                            </div>
-                                            <ol class="replyReplyList"></ol> <!-- 답글 목록을 담을 요소 -->
-                                        </li>
-                                    `);
-
-                                    $('.replyList').append(replyItem);
-
-                                    // 해당 댓글의 답글 목록 추가
-                                    if (replyMap[reply.reRno]) {
-                                        replyMap[reply.reRno].forEach(function (childReply) {
-                                            var childButtons = '';
-                                            if (childReply.reWriter === useremail) {
-                                                childButtons = `
-                                                    <div class="reply-footer">
-                                                        <button type="button" class="replyUpdateBtn btn btn-sm btn-warning">수정</button>
-                                                    </div>`;
-                                            }
-                                            var childItem = $(`
-                                                <li class="replyReply" data-rno="${childReply.reRno}" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
-                                                    <div class="reply-card" style="background: #f9f9f9; padding: 10px; border-radius: 5px;">
-                                                        <div class="reply-header">
-                                                            <strong>${childReply.reWriter}</strong>
-                                                            <small style="color: gray;">${new Date(childReply.reRegDate).toLocaleDateString()}</small>
-                                                        </div>
-                                                        <div class="reply-body">
-                                                            <p class="reply-text">${childReply.reContent}</p>
-                                                        </div>
-                                                        ${childButtons}
-                                                    </div>
-                                                </li>
-                                            `);
-                                            replyItem.find(".replyReplyList").append(childItem);
-                                        });
-                                    }
-                                }
-                            });
-                            $('.replyReplyList').hide();
-
-                        } else {
-                            // 댓글이 없는 경우
-                            $('.replyList').empty();
-                            $('#noContentMessage').show();
-                        }
-                    },
-                    error: function (xhr, status, error) {
-                        console.error("Error occurred while fetching replies: ", error);
-                    }
-                });
-            }
-
-            //답글 보이기
-            $(document).on('click', '.replyReplyShow', function () {
-                $(this).closest('.reply-item').find('.replyReplyList').show();
-            });
-
-            //답글 버튼
-            $(document).on('click', '.replyReplyBtn', function () {
-                var $replySection = $(this).siblings('.reply-reply-section');
-                var parentReRno = $(this).closest('li').data('rno');
-                var useremail = [[${ useremail }]];
-
-                if ($replySection.is(':empty')) {
-                    $replySection.html(`
-                        <div class="reply-reply-form">
-                            <input type="hidden" class="replyParentRno" name="parent_re_rno" value="${parentReRno}">
-                            <input type="text" class="replyReplyWriter" name="re_writer" value="${useremail}" readonly />
-                            <input type="text" class="replyReplyContent" name="re_content" placeholder="답글 내용을 입력하세요" />
-                            <button type="button" class="replyReplySaveBtn btn btn-success">저장</button>
-                            <button type="button" class="replyReplyCancelBtn btn btn-danger">취소</button>
-                        </div>
-                    `);
-                    $replySection.show();
-                }
-            });
-
-            //답글 취소
-            $(document).on('click', '.replyReplyCancelBtn', function () {
-                $(this).closest('.reply-reply-section').hide().empty();
-            });
-
-            //댓글에 대한 답글 저장 및 댓글에 대한 답글 목록 출력
-            $(document).on('click', '.replyReplySaveBtn', function () {
-                var dataReRno = $(this).closest('.reply-item').data('rno');
-                var $replySection = $(this).closest('.reply-reply-section');
-                var parentReRno = $replySection.find('.replyParentRno').val();
-                var reWriter = $replySection.find('.replyReplyWriter').val();
-                var reContent = $replySection.find('.replyReplyContent').val();
-                var bno = $('#bno').val();
-                var csrfToken = $("input[name='_csrf']").val();
-
-                $.ajax({
-                    url: '/board/replyReplyWrite',
-                    type: 'post',
-                    data: { parentReRno, reWriter, reContent, bno },
-                    headers: { 'X-CSRF-TOKEN': csrfToken },
-                    success: function (data) {
-                        var groupedData = {};
-                        data.forEach(item => {
-                            if (!groupedData[item.parentReRno]) {
-                                groupedData[item.parentReRno] = [];
-                            }
-                            groupedData[item.parentReRno].push(item);
-                        });
-
-                        $("li[data-rno='" + dataReRno + "']").each(function () {
-                            var parentValue = $(this).data('rno');
-                            var matchedItems = groupedData[parentValue];
-
-                            if (matchedItems) {
-                                var childContainer = $(".replyReplyList");
-
-                                matchedItems.forEach(item => {
-                                    var childButtons = `
-                                        <div class="reply-footer">
-                                            <button type="button" class="replyUpdateBtn btn btn-sm btn-warning">수정</button>
-                                        </div>`;
-
-                                    var listItem = $(`
-                                    <li class="replyReply" data-rno="${item.reRno}" style="margin-left: 20px; padding: 5px 10px; border-left: 3px solid #ccc;">
-                                        <div class="reply-card" style="background: #f9f9f9; padding: 10px; border-radius: 5px;">
-                                            <div class="reply-header">
-                                                <strong>${item.reWriter}</strong>
-                                                <small style="color: gray;">${item.reRegDate}</small>
-                                            </div>
-                                            <div class="reply-body">
-                                                <p class="reply-text">${item.reContent}</p>
-                                            </div>
-                                            ${childButtons}
-                                        </div>
-                                    </li>
-                                    `);
-                                    childContainer.append(listItem);
-                                });
-
-                                // $(this).children(".reply-card").append(childContainer);
-                            }
-                        });
-                    },
-                    error: function (xhr, status, error) {
-                        console.error("답글 작성 오류: ", error);
-                    }
-                });
-            });
-
-            // 댓글 수정
-            $(document).on('click', '.replyUpdateBtn', function () {
-                const $li = $(this).closest('li');
-                const replyContent = $li.find('.reply-text.top').text();
-                const replyRno = $li.data('rno');
-                //댓글 내용을 입력할 수 있는 텍스트 박스와 저장/취소 버튼으로 변경
-                $li.find('.reply-text').hide();
-                $li.find('.reply-text').after(`
-                    <input type="text" class="replyEditInput" value="${replyContent}" />
-                `);
-                $li.find('.reply-footer').html(`
-                    <button type="button" class="replySaveBtn btn btn-warning" data-rno="${replyRno}">저장</button>
-                    <button type="button" class="replyCancelBtn btn btn-danger">취소</button>
-                `);
-            });
-
-            //댓글 수정 취소
-            $(document).on('click', '.replyCancelBtn', function () {
-                const $li = $(this).closest('li');
-                const replyContent = $li.find('.replyEditInput').val();
-                const replyRno = $li.data('rno');
-
-                //댓글 내용을 입력할 수 있는 텍스트 박스와 저장/취소 버튼으로 변경
-                $('.reply-text').show();
-                $('.replyEditInput').remove()
-                // $li.find('.replyEditInput').replaceWith(`<p class="reply-text">${replyContent}</p>`);
-                $li.find('.reply-footer').html(`
-                <button type="button" class="replyUpdateBtn btn btn-warning">수정</button>
-                <button type="button" class="replyDeleteBtn btn btn-danger" data-rno="${replyRno}">삭제</button>
-                `);
-            });
-
-            // 댓글 수정 저장
-            $(document).on('click', '.replySaveBtn', function () {
-                const $li = $(this).closest('li');
-                const replyRno = $(this).data('rno');
-                const updatedContent = $li.find('.replyEditInput').val();
-                var csrfToken = $("input[name='_csrf']").val();  // Get CSRF token
-                $.ajax({
-                    url: '/board/replyUpdate', // Your endpoint for updating
-                    type: 'post',
-                    data: {
-                        reRno: replyRno,
-                        reContent: updatedContent
-                    },
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken  // Include CSRF token in the header
-                    },
-                    success: function () {
-                        startReplyList(); // 댓글 목록을 다시 조회하여 업데이트
-                    },
-                    error: function (xhr, status, error) {
-                        console.error("댓글 수정 중 오류 발생: ", error);
-                        alert("댓글 수정에 실패했습니다.");
-                    }
-                });
-            });
-
-            // 댓글 삭제
-            $(document).on('click', '.replyDeleteBtn', function () {
-                const $li = $(this).closest('li');
-                const replyRno = $li.data('rno');
-                var csrfToken = $("input[name='_csrf']").val();  // Get CSRF token
-                $.ajax({
-                    url: '/board/replyDelete', // Your endpoint for updating
-                    type: 'delete',
-                    data: {
-                        reRno: replyRno
-                    },
-                    headers: {
-                        'X-CSRF-TOKEN': csrfToken  // Include CSRF token in the header
-                    },
-                    success: function () {
-                        startReplyList(); // 댓글 목록을 다시 조회하여 업데이트
-                    },
-                    error: function (xhr, status, error) {
-                        console.error("Error occurred while updating reply: ", error);
-                        // Optionally, show an error message
-                    }
-                });
-            });
-
-            // 엔터키 이벤트 처리
-            $(document).on('keydown', '#replyForm', function (event) {
-                // 엔터키의 키 코드는 13입니다.
-                if (event.key === 'Enter') {
-                    event.preventDefault(); // 폼의 기본 제출 동작 방지
-                    $('.replyWriteBtn').click(); // 작성 버튼 클릭 이벤트 트리거
-                }
-            });
-
-            // 목록
-            $(document).on('click', '.list_btn', function () {
-                // $(".list_btn").on("click", function () {
-                location.href = "/board/boardList";
-                // });
-            });
-
-            function fn_fileDown(fileNo) {
-                var formObj = $("form[name='readForm']");
-                $("#fileNo").attr("th:value", fileNo);
-                formObj.attr("action", "/board/fileDown");
-                formObj.attr("method", "get");
-                formObj.submit();
-            }
-
-            $(document).on('click', '.update_btn', function () {
-                location.href = "/board/boardUpdateView?bno=" + $(this).data('bno');
-            });
-
-        </script>
-    </th:block>
+    <title th:text="${read.title}">게시글 상세</title>
 </head>
-
 <body>
-    <div layout:fragment="content" id="root">
-        <input type="hidden" name="_csrf" th:value="${_csrf.token}" />
-        <header>
-            <h1>게시판</h1>
-        </header>
-        <form name="readForm" role="form" method="post">
-            <div th:each="file : ${file}">
-                <input type="hidden" id="fileNo" name="fileNo" th:value="${file.fileNo}" />
+<div layout:fragment="content" class="ott-container" style="max-width:920px;"
+     id="boardReadRoot"
+     th:data-token="${boardToken}">
+
+    <div class="ott-panel" style="margin-bottom:24px;">
+        <div style="border-bottom:1px solid var(--border-subtle); padding-bottom:16px; margin-bottom:20px;">
+            <h1 style="font-size:1.65rem; font-weight:900; margin:0 0 10px;" th:text="${read.title}">제목</h1>
+            <div style="display:flex; gap:16px; color:var(--text-secondary); font-size:0.88rem; flex-wrap:wrap;">
+                <span>작성자: <strong style="color:#fff;" th:text="${read.writer}"></strong></span>
+                <span th:if="${read.regDate != null}">작성일: <strong th:text="${#temporals.format(read.regDate, 'yyyy.MM.dd HH:mm')}"></strong></span>
+                <span>조회수: <strong th:text="${read.hit}">0</strong></span>
             </div>
-            <input type="hidden" id="bno" name="bno" th:value="${read.bno}">
-        </form>
-        <div class="form-group">
-            <label for="title" class="col-sm-2 control-label">제목</label>
-            <input type="text" id="title" name="title" th:value="${read.title}" class="form-control" readonly>
-
-        </div>
-        <div class="form-group">
-            <label for="content" class="col-sm-2 control-label">내용</label>
-            <textarea id="content" name="content" th:text="${read.content}" class="form-control read-content"
-                readonly />
-        </div>
-        <div class="form-group">
-            <label for="writer" class="col-sm-2 control-label">작성자</label>
-            <input type="text" id="writer" name="writer" th:value="${read.writer}" class="form-control"
-                readonly="readonly" />
-        </div>
-        <div class="form-group">
-            <label for="regDate" class="col-sm-2 control-label">작성날짜</label>
-            <span th:text="${regdate}"></span>
         </div>
 
-        <div class="file-list-container">
-            <h3>파일 목록</h3>
-            <th:block th:if="${not #lists.isEmpty(file)}">
-                <ul class="file-list">
-                    <th:block th:each="file, iterStat : ${file}" th:if="${file.delGb} == 'N'">
-                        <li>
-                            <a href="#" th:onclick="|fn_fileDown(${file.fileNo}); return false;|"
-                                th:text="${file.orgFileName}"></a>
-                            <span th:text="${file.fileSize} + 'kb'"></span>
-                            <div class="file-preview">
-                                <th:block
-                                    th:if="${#strings.endsWith(file.orgFileName, '.jpg') || #strings.endsWith(file.orgFileName, '.png') || #strings.endsWith(file.orgFileName, '.jpeg')}">
-                                    <img th:src="@{/boardFile/} + ${file.orgFileName}" alt="이미지 미리보기"
-                                        class="preview-image" />
-                                </th:block>
-                                <th:block th:if="${#strings.endsWith(file.orgFileName, '.pdf')}">
-                                    <iframe th:src="@{/boardFile/} + ${file.savedFileName}"
-                                        class="preview-pdf"></iframe>
-                                </th:block>
-                            </div>
-                        </li>
-                    </th:block>
-                </ul>
-            </th:block>
-            <th:block th:if="${#lists.isEmpty(file)}">
-                <p class="no-files-message">등록된 파일이 없습니다.</p>
-            </th:block>
+        <div style="min-height:160px; line-height:1.8; color:#e2e8f0; white-space:pre-line; margin-bottom:24px;"
+             th:text="${read.content}"></div>
+
+        <div th:if="${file != null and !file.isEmpty()}"
+             style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px; padding:14px 18px; margin-bottom:22px;">
+            <div style="font-size:0.86rem; font-weight:700; color:var(--text-secondary); margin-bottom:8px;">첨부 파일</div>
+            <ul style="list-style:none; padding:0; margin:0; display:grid; gap:6px;">
+                <li th:each="f : ${file}" th:if="${f.delGb == 'N'}">
+                    <a href="#" style="color:#38bdf8; font-weight:600;"
+                       th:data-token="${@idCipher.encryptId(f.fileNo)}"
+                       onclick="return ottPost('/board/fileDown', {token: this.dataset.token})"
+                       th:text="${f.orgFileName} + ' (' + ${f.fileSize} + ' bytes)'"></a>
+                </li>
+            </ul>
         </div>
 
-        <div>
-            <button type="submit" class="update_btn btn btn-warning" th:data-bno="${read.bno}">수정</button>
-            <button type="submit" class="delete_btn btn btn-danger">삭제</button>
-            <button type="submit" class="list_btn btn btn-primary">목록</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="/board/boardList" class="ott-btn ott-btn-secondary">목록</a>
+            <form th:if="${canModify}" th:action="@{/board/boardUpdateView}" method="post" style="margin:0;">
+                <input type="hidden" name="token" th:value="${boardToken}">
+                <button type="submit" class="ott-btn ott-btn-ghost">수정</button>
+            </form>
+            <form th:if="${canModify}" th:action="@{/board/boardDelete}" method="post" style="margin:0;"
+                  onsubmit="return confirm('정말 이 게시글을 삭제하시겠습니까?');">
+                <input type="hidden" name="token" th:value="${boardToken}">
+                <button type="submit" class="ott-btn ott-btn-danger">삭제</button>
+            </form>
         </div>
-
-        <div id="reply" class="reply-section">
-            <ol class="replyList">
-                <!-- Message for no content -->
-            </ol>
-            <p id="noContentMessage" style="display: none;" class="no-content-message">댓글이 없습니다.</p>
-        </div>
-
-        <form class="form-horizontal" id="replyForm">
-            <div id="replyWrite">
-                <div class="form-group">
-                    <label for="writer" class="col-sm-2 control-label">댓글 작성자</label>
-                    <div class="col-sm-10">
-                        <input type="text" id="reWriter" name="reWriter" readonly th:value="${useremail}"
-                            class="form-control" />
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="content" class="col-sm-2 control-label">댓글 내용</label>
-                    <div class="col-sm-10">
-                        <input type="text" id="reContent" name="reContent" class="form-control" />
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <div class="col-sm-offset-2 col-sm-10">
-                        <button type="button" class="replyWriteBtn btn btn-warning">작성</button>
-                    </div>
-                </div>
-            </div>
-        </form>
     </div>
-</body>
 
+    <div class="ott-panel">
+        <h2 style="font-size:1.2rem; font-weight:800; margin:0 0 16px;">댓글</h2>
+
+        <div style="display:flex; gap:10px; margin-bottom:20px;">
+            <input type="text" id="reContent" class="ott-input" placeholder="댓글을 입력하세요..." maxlength="1000">
+            <button type="button" id="replyWriteBtn" class="ott-btn ott-btn-primary">등록</button>
+        </div>
+
+        <div id="replyListContainer"></div>
+    </div>
+</div>
+
+<th:block layout:fragment="script">
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const root = document.getElementById('boardReadRoot');
+            const token = root.dataset.token;
+            const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+            const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+            function loadReplies() {
+                fetch('/board/replyList', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token})
+                })
+                    .then(r => r.json())
+                    .then(data => {
+                        const container = document.getElementById('replyListContainer');
+                        container.innerHTML = '';
+                        if (!data || data.length === 0) {
+                            const empty = document.createElement('p');
+                            empty.style.color = 'var(--text-muted)';
+                            empty.textContent = '등록된 댓글이 없습니다.';
+                            container.appendChild(empty);
+                            return;
+                        }
+
+                        data.forEach(reply => {
+                            const card = document.createElement('div');
+                            card.style.cssText = 'background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:10px; padding:14px 16px; margin-bottom:10px;';
+
+                            const header = document.createElement('div');
+                            header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;';
+
+                            const writerEl = document.createElement('strong');
+                            writerEl.style.fontSize = '0.9rem';
+                            writerEl.textContent = reply.reWriter;
+
+                            const right = document.createElement('div');
+                            right.style.cssText = 'display:flex; align-items:center; gap:8px;';
+                            const dateEl = document.createElement('small');
+                            dateEl.style.color = 'var(--text-muted)';
+                            dateEl.textContent = reply.reRegDate || '';
+                            right.appendChild(dateEl);
+
+                            if (reply.canDelete) {
+                                const delBtn = document.createElement('button');
+                                delBtn.type = 'button';
+                                delBtn.className = 'ott-btn ott-btn-danger';
+                                delBtn.style.cssText = 'padding:2px 9px; font-size:0.75rem;';
+                                delBtn.textContent = '삭제';
+                                delBtn.addEventListener('click', () => {
+                                    fetch('/board/replyDelete', {
+                                        method: 'POST',
+                                        headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                                        body: new URLSearchParams({token: reply.token})
+                                    }).then(() => loadReplies());
+                                });
+                                right.appendChild(delBtn);
+                            }
+
+                            header.appendChild(writerEl);
+                            header.appendChild(right);
+
+                            const body = document.createElement('p');
+                            body.style.cssText = 'margin:0; color:#d4dce8; font-size:0.92rem;';
+                            body.textContent = reply.reContent;
+
+                            card.appendChild(header);
+                            card.appendChild(body);
+                            container.appendChild(card);
+                        });
+                    });
+            }
+
+            document.getElementById('replyWriteBtn').addEventListener('click', () => {
+                const input = document.getElementById('reContent');
+                const content = input.value.trim();
+                if (!content) return;
+                fetch('/board/replyWrite', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token, reContent: content})
+                }).then(r => {
+                    if (r.ok) {
+                        input.value = '';
+                        loadReplies();
+                    }
+                });
+            });
+
+            loadReplies();
+        });
+    </script>
+</th:block>
+</body>
 </html>
