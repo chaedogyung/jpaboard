@@ -2,10 +2,12 @@ package com.jpaboard.entity;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
 @Data
+@NoArgsConstructor
 @Entity
 @Table(
         name = "video_likes",
@@ -16,8 +18,7 @@ import java.time.LocalDateTime;
 public class VideoLikes {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "video_likes_seq_gen")
-    @SequenceGenerator(name = "video_likes_seq_gen", sequenceName = "video_likes_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "like_id")
     private Long like_id;
 
@@ -25,7 +26,7 @@ public class VideoLikes {
     @JoinColumn(name = "userid", nullable = false, foreignKey = @ForeignKey(name = "fk_video_likes_user"))
     private Member userid;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "video_id", nullable = false, foreignKey = @ForeignKey(name = "fk_video_likes_video"))
     private Videos video;
 
@@ -34,6 +35,8 @@ public class VideoLikes {
 
     @PrePersist
     protected void onCreate() {
-        this.liked_at = LocalDateTime.now();
+        if (this.liked_at == null) {
+            this.liked_at = LocalDateTime.now();
+        }
     }
 }
