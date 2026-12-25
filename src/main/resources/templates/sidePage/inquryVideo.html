@@ -1,13 +1,99 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
 <head>
-    <title>문의 하기</title>
-    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <title>고객센터</title>
 </head>
 <body>
-<div layout:fragment="content">
-    문의 하기
+<div layout:fragment="content" class="ott-container" style="max-width:1050px;">
+    <h1 style="font-size:1.8rem; font-weight:900; margin-bottom:24px;">고객센터 &amp; 1:1 문의</h1>
+
+    <div th:if="${successMessage}" class="ott-alert ott-alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="ott-alert ott-alert-error" th:text="${errorMessage}"></div>
+
+    <!-- FAQ -->
+    <div class="ott-panel" style="margin-bottom:28px;">
+        <h2 style="font-size:1.25rem; font-weight:800; margin:0 0 16px;">자주 묻는 질문 (FAQ)</h2>
+        <div style="display:grid; gap:12px;">
+            <details style="background:var(--bg-card); padding:14px 18px; border-radius:10px; border:1px solid var(--border-subtle);">
+                <summary style="cursor:pointer; font-weight:700;">Q. 이어보기 기능은 어떻게 작동하나요?</summary>
+                <p style="margin:10px 0 0; color:var(--text-secondary); font-size:0.9rem;">로그인 상태에서 콘텐츠를 시청하면 재생 위치가 5초마다 자동 저장되며, 다음 재생 시 멈춘 구간부터 바로 이어볼 수 있습니다.</p>
+            </details>
+            <details style="background:var(--bg-card); padding:14px 18px; border-radius:10px; border:1px solid var(--border-subtle);">
+                <summary style="cursor:pointer; font-weight:700;">Q. 영상 화질과 자막 설정은 어디서 변경하나요?</summary>
+                <p style="margin:10px 0 0; color:var(--text-secondary); font-size:0.9rem;">플레이어 우측 하단의 설정(톱니바퀴) 및 CC 아이콘을 클릭해 재생 속도와 한국어 자막을 켜고 끌 수 있습니다.</p>
+            </details>
+            <details style="background:var(--bg-card); padding:14px 18px; border-radius:10px; border:1px solid var(--border-subtle);">
+                <summary style="cursor:pointer; font-weight:700;">Q. 시크릿 채널은 누가 이용할 수 있나요?</summary>
+                <p style="margin:10px 0 0; color:var(--text-secondary); font-size:0.9rem;">시크릿 권한(ROLE_SECRET) 또는 관리자 권한(ROLE_ADMIN)을 보유한 계정만 전용 스트리밍 경로를 통해 접근할 수 있습니다.</p>
+            </details>
+        </div>
+    </div>
+
+    <!-- 1:1 Inquiry Form -->
+    <div class="ott-panel" style="margin-bottom:28px;">
+        <h2 style="font-size:1.25rem; font-weight:800; margin:0 0 18px;">1:1 문의 작성</h2>
+        <form th:action="@{/like/customer/inquiry}" method="post" style="display:grid; gap:14px;">
+            <div>
+                <label class="ott-label" for="category">문의 유형</label>
+                <select id="category" name="category" class="ott-select">
+                    <option value="재생/화질">재생 및 화질 오류</option>
+                    <option value="계정/보안">계정 및 보안</option>
+                    <option value="콘텐츠 요청">콘텐츠 추가 요청</option>
+                    <option value="기타">기타 문의</option>
+                </select>
+            </div>
+            <div>
+                <label class="ott-label" for="title">제목</label>
+                <input id="title" name="title" type="text" class="ott-input" placeholder="문의 제목을 입력해주세요" required>
+            </div>
+            <div>
+                <label class="ott-label" for="content">문의 내용</label>
+                <textarea id="content" name="content" rows="4" class="ott-textarea" placeholder="상세한 내용을 입력해주세요" required></textarea>
+            </div>
+            <div>
+                <button type="submit" class="ott-btn ott-btn-primary">문의 접수하기</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Inquiry History -->
+    <div class="ott-panel">
+        <h2 style="font-size:1.25rem; font-weight:800; margin:0 0 18px;"
+            th:text="${isAdmin} ? '전체 고객 문의 관리 (관리자)' : '나의 문의 내역'">문의 내역</h2>
+
+        <p th:if="${inquiries == null or inquiries.isEmpty()}" style="color:var(--text-muted); margin:0;">접수된 문의가 없습니다.</p>
+
+        <div th:each="inq : ${inquiries}"
+             style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:12px; padding:18px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <div>
+                    <span class="ott-badge" th:text="${inq.category}">유형</span>
+                    <span class="ott-badge"
+                          th:classappend="${inq.status == 'ANSWERED'} ? ' ott-badge-gold' : ' ott-badge-accent'"
+                          th:text="${inq.status == 'ANSWERED'} ? '답변 완료' : '답변 대기'">상태</span>
+                    <strong style="margin-left:8px;" th:text="${inq.title}">제목</strong>
+                </div>
+                <small style="color:var(--text-muted);"
+                       th:text="${inq.member.username} + ' · ' + ${#temporals.format(inq.createdAt, 'yyyy.MM.dd HH:mm')}"></small>
+            </div>
+            <p style="color:#d4dce8; margin:0 0 12px; white-space:pre-line;" th:text="${inq.content}"></p>
+
+            <div th:if="${inq.answer != null and !inq.answer.isEmpty()}"
+                 style="background:rgba(16,185,129,0.08); border-left:3px solid #10b981; padding:12px 14px; border-radius:6px;">
+                <strong style="color:#6ee7b7; font-size:0.86rem;">관리자 답변</strong>
+                <p style="margin:6px 0 0; color:#e2e8f0; white-space:pre-line;" th:text="${inq.answer}"></p>
+            </div>
+
+            <form th:if="${isAdmin}" th:action="@{/like/customer/admin/answer}" method="post"
+                  style="margin-top:12px; display:flex; gap:10px;">
+                <input type="hidden" name="token" th:value="${@idCipher.encryptId(inq.inquiryId)}">
+                <input type="text" name="answer" class="ott-input" placeholder="관리자 답변을 입력하세요..." required>
+                <button type="submit" class="ott-btn ott-btn-primary">답변 저장</button>
+            </form>
+        </div>
+    </div>
 </div>
 </body>
 </html>
