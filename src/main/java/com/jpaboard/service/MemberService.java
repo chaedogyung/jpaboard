@@ -5,7 +5,6 @@ import com.jpaboard.entity.Member;
 import com.jpaboard.repository.MemberRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -20,36 +19,38 @@ public class MemberService implements UserDetailsService {
 
     public Member saveMember(Member member) {
         validateDuplicateMember(member);
-        memberRepository.save(member);
-        return member;
+        return memberRepository.save(member);
     }
 
     private void validateDuplicateMember(Member member) {
         Member findMember = memberRepository.findByUseremail(member.getUseremail());
         if (findMember != null) {
-            throw new IllegalStateException("이미 가입된 회원입니다.");
+            throw new IllegalStateException("이미 가입된 이메일입니다.");
         }
 
         Member findId = memberRepository.findByUserid(member.getUserid());
         if (findId != null) {
-            throw new IllegalStateException("동일한 아이디가 있습니다.");
+            throw new IllegalStateException("이미 사용 중인 아이디입니다.");
         }
     }
 
-    //시큐리티 session(내부 Authentication (내부 UserDetails))
-    //함수 종료시 @AuthenticationPrincipal 어노테이션이 만들어진다.
-    //시큐리티 설정에서 loginProcessingUrl("/login")
-    //login 요청이 오면 자동으로 UserDetailsService 타입으로 loC되어 있는 loadUserByUsername 함수가 실행
+    public Member findByUserId(String userId) {
+        return memberRepository.findByUserid(userId);
+    }
+
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Member member = memberRepository.findByUseremail(username);
-
-        if (member != null) {
-            System.out.println(member.getRole());
-            return new PrincipalDetails(member);
-
-        } else {
-            return null;
+        if (username == null || username.isBlank()) {
+            throw new UsernameNotFoundException("아이디 또는 이메일을 입력해주세요.");
         }
+        String trimmed = username.trim();
+        Member member = memberRepository.findByUseremail(trimmed);
+        if (member == null) {
+            member = memberRepository.findByUserid(trimmed);
+        }
+        if (member == null) {
+            throw new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + trimmed);
+        }
+        return new PrincipalDetails(member);
     }
 }
