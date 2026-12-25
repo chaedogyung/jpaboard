@@ -1,7 +1,7 @@
 package com.jpaboard.controller;
 
-import com.jpaboard.config.oauth.PrincipalDetails;
-import com.jpaboard.dto.MpReplyDto;
+import com.jpaboard.config.OpaqueIdService;
+import com.jpaboard.config.SecurityUtils;
 import com.jpaboard.dto.SearchDto;
 import com.jpaboard.entity.BoardFile;
 import com.jpaboard.entity.BoardVO;
@@ -9,6 +9,7 @@ import com.jpaboard.entity.Member;
 import com.jpaboard.entity.MpReply;
 import com.jpaboard.service.BoardFileService;
 import com.jpaboard.service.BoardService;
+import com.jpaboard.service.FileStorageService;
 import com.jpaboard.service.ReplyService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -20,21 +21,29 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.*;
+import java.io.IOException;
 import java.net.URLEncoder;
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * 커뮤니티 게시판 컨트롤러
+ * - 게시글/댓글 작성·수정·삭제 시 서버 세션의 인증 사용자와 작성자 일치 여부를 검증하며,
+ * - 상세 조회·수정·삭제·첨부파일 다운로드는 POST + 암호화 토큰으로 처리합니다.
+ */
 @Controller
-@RequestMapping("/board/*")
+@RequestMapping("/board")
 @RequiredArgsConstructor
 public class BoardController {
 
@@ -42,248 +51,202 @@ public class BoardController {
     private final BoardService boardService;
     private final ReplyService replyService;
     private final BoardFileService boardFileService;
+    private final FileStorageService fileStorageService;
+    private final OpaqueIdService idCipher;
 
-    //테스트 상세 뷰
-    @GetMapping(value = "/testView")
-    public String testView() {
-        logger.info("testView");
-        return "Ottfragments/left-sidebar";
-    }
-
-    @GetMapping(value = "/layout")
-    public String layout() {
-        return "OttLayouts/layout1";
-    }
-
-    //게시판 글쓰기 뷰
-    @GetMapping(value = "/writeView")
+    @GetMapping("/writeView")
     public String writeView(Model model) {
-        logger.info("writeView");
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String userId = auth.getName();
-        model.addAttribute("userId", userId);
-
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
+        model.addAttribute("writerDisplay", member.getUsername());
         return "board/writeView";
     }
 
-    //게시판 글쓰기 Post
-    @PostMapping(value = "/writeReg")
+    @PostMapping("/writeReg")
     public String writeReg(@Valid BoardVO boardVO,
                            BindingResult bindingResult,
-                           @RequestParam("file") MultipartFile[] file,
+                           @RequestParam(value = "file", required = false) MultipartFile[] file,
                            Model model) {
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
         if (bindingResult.hasErrors()) {
+            model.addAttribute("writerDisplay", member.getUsername());
             return "board/writeView";
         }
         try {
-            boardService.saveBoard(boardVO, file);
+            boardService.saveBoard(boardVO, file, member.getUserid());
         } catch (Exception e) {
             model.addAttribute("errorMessage", e.getMessage());
+            model.addAttribute("writerDisplay", member.getUsername());
             return "board/writeView";
         }
         return "redirect:/board/boardList";
     }
 
-    //게시판 수정 뷰
-    @GetMapping(value = "/boardUpdateView")
-    public String boardUpdateView(Model model, @RequestParam("bno") Long bno) {
-        logger.info("updateView");
+    @PostMapping("/boardUpdateView")
+    public String boardUpdateView(@RequestParam("token") String token, Model model) {
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
         BoardVO boardVO = boardService.readWithFiles(bno);
-
-        int fileSize = boardVO.getFiles().size();
-        List<String> delGb = new ArrayList<>();
-        for (int i = 0; i < fileSize; i++) {
-            delGb.add(boardVO.getFiles().get(i).getDelGb());
+        if (!SecurityUtils.isAdmin()
+                && !boardVO.getWriter().equals(member.getUserid())
+                && !boardVO.getWriter().equals(member.getUseremail())) {
+            throw new AccessDeniedException("본인의 게시글만 수정할 수 있습니다.");
         }
 
         model.addAttribute("updateView", boardVO);
-        model.addAttribute("delGb", delGb);
-
+        model.addAttribute("boardToken", idCipher.encryptId(bno));
         return "board/updateView";
     }
 
-    //게시판 수정
-    @PostMapping(value = "/boardUpdate")
-    public String boardUpdate(@Valid BoardVO boardVO,
-                              BindingResult bindingResult,
-                              @RequestParam("file") MultipartFile[] files,
-                              @RequestParam(value = "fileNo", required = false, defaultValue = "") List<String> fileNoList,
-                              @RequestParam(value = "delGb", required = false, defaultValue = "") List<String> delGbList,
+    @PostMapping("/boardUpdate")
+    public String boardUpdate(@RequestParam("token") String token,
+                              @RequestParam("title") String title,
+                              @RequestParam("content") String content,
+                              @RequestParam(value = "file", required = false) MultipartFile[] files,
                               Model model) {
-        logger.info("boardUpdate");
-
-        if (bindingResult.hasErrors()) {
-            return "board/writeView";
-        }
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
+        BoardVO boardVO = new BoardVO();
+        boardVO.setBno(bno);
+        boardVO.setTitle(title);
+        boardVO.setContent(content);
+        boardVO.setWriter(member.getUserid());
         try {
-            boardService.boardUpdate(boardVO, files, fileNoList, delGbList);
+            boardService.boardUpdate(boardVO, files, null, null,
+                    member.getUserid(), member.getUseremail(), SecurityUtils.isAdmin());
         } catch (Exception e) {
-            model.addAttribute("errorMessage", e.getMessage());
-            return "redirect:/board/readView?bno=" + boardVO.getBno();
+            logger.error("boardUpdate error", e);
         }
-        return "redirect:/board/readView?bno=" + boardVO.getBno();
+        return "redirect:/board/boardList";
     }
 
-    //게시판 목록 뷰
-    @GetMapping(value = "/boardList")
-    public String boardList(@RequestParam(value = "page",
-                            defaultValue = "0") int page,
-                            SearchDto searchDto,
-                            Model model) {
+    @PostMapping("/boardDelete")
+    public String boardDelete(@RequestParam("token") String token) {
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
+        boardService.deleteBoard(bno, member.getUserid(), member.getUseremail(), SecurityUtils.isAdmin());
+        return "redirect:/board/boardList";
+    }
 
-        // 내림차순 정렬을 위한 PageRequest 생성
-        logger.info("boardList - 검색 조건: {}", searchDto);
+    @GetMapping("/boardList")
+    public String boardListDefault(Model model) {
+        return renderBoardList(0, new SearchDto(), model);
+    }
 
+    @PostMapping("/boardList")
+    public String boardListPost(@RequestParam(value = "page", defaultValue = "0") int page,
+                                SearchDto searchDto,
+                                Model model) {
+        return renderBoardList(page, searchDto, model);
+    }
+
+    private String renderBoardList(int page, SearchDto searchDto, Model model) {
+        int safePage = Math.max(0, page);
         Page<BoardVO> boardList = boardService.boardList(
-                PageRequest.of(page, 10, Sort.by(Sort.Direction.DESC, "bno")),
+                PageRequest.of(safePage, 10, Sort.by(Sort.Direction.DESC, "bno")),
                 searchDto
         );
         int totalPages = boardList.getTotalPages();
-        int startPage = Math.max(0, page - 5); // 현재 페이지 기준으로 앞 5페이지
-        int endPage = Math.min(totalPages - 1, page + 4); // 현재 페이지 기준으로 뒤 4페이지
-        if (endPage == 4) {
-            endPage = Math.min(totalPages - 1, page + 9); // 현재 페이지 기준으로 뒤 9페이지
-        } else {
-            endPage = Math.min(totalPages - 1, page + 4); // 현재 페이지 기준으로 뒤 4페이지
-        }
+        int startPage = Math.max(0, safePage - 4);
+        int endPage = Math.max(0, Math.min(totalPages - 1, safePage + 4));
+
         model.addAttribute("list", boardList.getContent());
-        model.addAttribute("currentPage", page);
+        model.addAttribute("currentPage", safePage);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("startPage", startPage);
         model.addAttribute("endPage", endPage);
         model.addAttribute("searchDto", searchDto);
-
         return "board/boardList";
     }
 
-    //게시판 조회
-    @GetMapping(value = "/readView")
-    public String readView(BoardVO boardVO, Model model) {
-        logger.info("read");
+    @PostMapping("/readView")
+    public String readView(@RequestParam("token") String token, Model model) {
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember().orElse(null);
+        BoardVO read = boardService.read(bno);
 
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        PrincipalDetails principal = (PrincipalDetails) auth.getPrincipal();
-        Member member = principal.getMember();
-        String useremail = member.getUseremail();
+        boolean canModify = SecurityUtils.isAdmin()
+                || (member != null && (read.getWriter().equals(member.getUserid()) || read.getWriter().equals(member.getUseremail())));
 
-        List<BoardFile> attachedFiles = boardService.findFilesByBno(boardVO.getBno());
-        model.addAttribute("file", attachedFiles);
-        model.addAttribute("read", boardService.read(boardVO.getBno()));
-        model.addAttribute("useremail", useremail);
-
+        model.addAttribute("file", boardService.findFilesByBno(bno));
+        model.addAttribute("read", read);
+        model.addAttribute("boardToken", idCipher.encryptId(bno));
+        model.addAttribute("canModify", canModify);
         return "board/readView";
     }
 
-    //댓글 작성
-    @PostMapping(value = "/replyWrite")
-    public ResponseEntity<String> replyWrite(@RequestParam Long bno,
-                                             @RequestParam String reWriter,
-                                             @RequestParam String reContent) throws Exception {
-        logger.info("replyWrite");
-        try {
-            replyService.saveReply(bno, reWriter, reContent);
-            return ResponseEntity.status(HttpStatus.CREATED).body("Reply created successfully");
-        } catch (Exception e) {
-            logger.error("Error while writing reply: ", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to create reply.");
-        }
+    @PostMapping("/replyWrite")
+    @ResponseBody
+    public ResponseEntity<String> replyWrite(@RequestParam("token") String token,
+                                             @RequestParam String reContent) {
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
+        replyService.saveReply(bno, member.getUseremail(), reContent);
+        return ResponseEntity.status(HttpStatus.CREATED).body("OK");
     }
 
-    // 댓글 목록 조회
-    @GetMapping(value = "/replyList")
-    public ResponseEntity<List<MpReply>> replyList(@RequestParam Long bno) {
-        try {
-            // 게시글 번호를 이용해 BoardVO 객체 생성
-            BoardVO board = new BoardVO();
-            board.setBno(bno);
+    @PostMapping("/replyList")
+    @ResponseBody
+    public ResponseEntity<List<Map<String, Object>>> replyList(@RequestParam("token") String token) {
+        Long bno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember().orElse(null);
+        boolean isAdmin = SecurityUtils.isAdmin();
 
-            // 댓글 목록 조회
-            List<MpReply> replies = replyService.getRepliesByBoard(board);
-            // 조회된 댓글 목록 반환
-            return ResponseEntity.ok(replies);
+        BoardVO board = new BoardVO();
+        board.setBno(bno);
+        List<MpReply> replies = replyService.getRepliesByBoard(board);
 
-        } catch (Exception e) {
-            // 예외 발생 시 상세 에러 메시지와 함께 500 상태 코드 반환
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-        }
+        // Hide raw reRno & mask raw email in DevTools JSON; expose encrypted token + canDelete
+        List<Map<String, Object>> result = replies.stream().map(r -> {
+            Map<String, Object> m = new HashMap<>();
+            m.put("token", idCipher.encryptId(r.getReRno()));
+            m.put("reContent", r.getReContent());
+            m.put("reWriter", maskEmail(r.getReWriter()));
+            m.put("reRegDate", r.getReRegDate() != null ? r.getReRegDate().toString().substring(0, 10) : "");
+            boolean owner = member != null && (r.getReWriter().equals(member.getUseremail()) || r.getReWriter().equals(member.getUserid()));
+            m.put("canDelete", isAdmin || owner);
+            return m;
+        }).toList();
+        return ResponseEntity.ok(result);
     }
 
-    //댓글 수정POST
-    @PostMapping(value = "/replyUpdate")
-    public ResponseEntity<String> replyUpdate(MpReply vo) throws Exception {
-        logger.info("replyUpdate");
-        try {
-            replyService.updateReply(vo);
-            return ResponseEntity.status(HttpStatus.CREATED).body("Reply created successfully");
-        } catch (Exception e) {
-            logger.error("Error while writing reply: ", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to create reply.");
-        }
+    @PostMapping("/replyDelete")
+    @ResponseBody
+    public ResponseEntity<String> replyDelete(@RequestParam("token") String token) {
+        Long reRno = idCipher.decryptId(token);
+        Member member = SecurityUtils.getCurrentMember()
+                .orElseThrow(() -> new IllegalStateException("로그인이 필요합니다."));
+        replyService.deleteReply(reRno, member.getUseremail(), member.getUserid(), SecurityUtils.isAdmin());
+        return ResponseEntity.ok("OK");
     }
 
-    //댓글 삭제
-    @DeleteMapping(value = "/replyDelete")
-    public ResponseEntity<String> replyDelete(@RequestParam("reRno") Long reRno) throws Exception {
-        logger.info("replyDelete");
-        try {
-            replyService.deleteReply(reRno);
-            return ResponseEntity.status(HttpStatus.CREATED).body("Reply created successfully");
-        } catch (Exception e) {
-            logger.error("Error while writing reply: ", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to create reply.");
-        }
-    }
-
-    //댓글에 대한 답글 작성
-    @PostMapping(value="/replyReplyWrite")
-    public ResponseEntity<List<MpReply>> replyReplyWrite(MpReplyDto mpReplyDto){
-
-        logger.info("replyReplyWrite");
-        try{
-            ResponseEntity<List<MpReply>> mpReplyList = replyService.replyReplyWrite(mpReplyDto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(mpReplyList.getBody());
-        } catch(Exception e){
-            logger.error("Error while writing reply: ", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+    @PostMapping("/fileDown")
+    public void fileDown(@RequestParam("token") String token, HttpServletResponse response) throws IOException {
+        Long fileNo = idCipher.decryptId(token);
+        BoardFile boFile = boardFileService.getFile(fileNo);
+        Path safePath = fileStorageService.loadSafePath("board", boFile.getStoredFileName());
+        if (!Files.exists(safePath) || !Files.isRegularFile(safePath)) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, "파일이 존재하지 않습니다.");
+            return;
         }
 
-    }
-
-    //첨부파일 다운로드
-    @GetMapping(value = "/fileDown")
-    public void fileDown(BoardFile boardFile, HttpServletResponse response) throws Exception {
-
-        //파일 서비스 호출
-        BoardFile boFile = boardFileService.getFile(boardFile.getFileNo());
-
-        //파일경로 가져오기
-        String filePath = boardService.filePath + "/" + boFile.getOrgFileName();
-
-        File file = new File(filePath);
-        if (!file.exists()) {
-            throw new FileNotFoundException("파일이 존재하지 않습니다.");
-        }
-
-        String encodedFileName = URLEncoder.encode(file.getName(), "UTF-8").replaceAll("\\+", "%20");
-
-        //응답헤더설정
+        String encodedFileName = URLEncoder.encode(boFile.getOrgFileName(), StandardCharsets.UTF_8)
+                .replaceAll("\\+", "%20");
         response.setContentType("application/octet-stream");
-        response.setHeader("Content-Disposition", "attachment; filename=\"" + encodedFileName + "\"");
-        response.setHeader("Content-Length", String.valueOf(file.length()));
-
-        //파일을 응답에 작성
-        try {
-            InputStream inputStream = new FileInputStream(file);
-            OutputStream outputStream = response.getOutputStream();
-            byte[] buffer = new byte[4096];
-            int bytesRead;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
-                outputStream.write(buffer, 0, bytesRead);
-            }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodedFileName);
+        response.setHeader("Content-Length", String.valueOf(Files.size(safePath)));
+        Files.copy(safePath, response.getOutputStream());
     }
 
-
+    private String maskEmail(String raw) {
+        if (raw == null || !raw.contains("@")) return raw;
+        int at = raw.indexOf('@');
+        if (at <= 2) return "***" + raw.substring(at);
+        return raw.substring(0, 2) + "***" + raw.substring(at);
+    }
 }
