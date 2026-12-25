@@ -3,33 +3,97 @@
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layouts/layout1}">
 <head>
-    <title>좋아요 표시한 동영상</title>
-    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-    <style>
-        .video-list { display: flex; flex-direction: column; gap: 20px; padding: 20px; }
-        .video-item { display: flex; gap: 15px; align-items: flex-start; border-bottom: 1px solid #ddd; padding-bottom: 15px; }
-        .thumbnail { width: 200px; height: 120px; object-fit: cover; }
-        .video-info { flex: 1; }
-        .video-title { font-size: 1.2em; font-weight: bold; margin-bottom: 5px; }
-        .meta { color: gray; font-size: 0.9em; margin-bottom: 5px; }
-    </style>
+    <title>내 찜 목록 &amp; 좋아요</title>
 </head>
 <body>
-<div layout:fragment="content">
-    <h2>좋아요 표시한 동영상</h2>
-    <div class="video-list">
-        <div th:each="video : ${videos}" class="video-item">
-            <img th:src="${video.thumbnailUrl}" alt="썸네일" class="thumbnail"/>
-            <div class="video-info">
-                <div class="video-title" th:text="${video.title}">동영상 제목</div>
-                <div class="meta">
-                    <span th:text="${video.uploader}">업로더</span> ·
-                    <span th:text="${#temporals.format(video.uploadDate, 'yyyy.MM.dd')}">2025.07.30</span> ·
-                    <span th:text="'좋아요 ' + ${video.likes} + '개'">좋아요 123개</span>
+<div layout:fragment="content" class="ott-container">
+    <h1 style="font-size:1.8rem; font-weight:900; margin-bottom:28px;">내 찜 목록 &amp; 좋아요</h1>
+
+    <section class="ott-section">
+        <div class="ott-section-header">
+            <h2 class="ott-section-title">&#9733; 내가 찜한 콘텐츠</h2>
+        </div>
+
+        <div th:if="${watchlistVideos == null or watchlistVideos.isEmpty()}" class="ott-panel" style="text-align:center; padding:40px;">
+            <p style="color:var(--text-secondary); margin-bottom:14px;">아직 찜한 콘텐츠가 없습니다.</p>
+            <a href="/user/video/list" class="ott-btn ott-btn-primary">콘텐츠 둘러보기</a>
+        </div>
+
+        <div th:if="${watchlistVideos != null and !watchlistVideos.isEmpty()}" class="ott-grid">
+            <div th:each="video : ${watchlistVideos}" class="ott-card">
+                <a href="#"
+                   th:data-token="${@idCipher.encryptId(video.videoId)}"
+                   onclick="return ottPost('/user/video/watch', {token: this.dataset.token})">
+                    <div class="ott-card-thumb">
+                        <img th:src="@{/media/thumbnail/{f}(f=${video.thumbnail_url})}" alt="">
+                        <div class="ott-card-overlay">
+                            <div class="ott-play-circle">&#9654;</div>
+                        </div>
+                        <span class="ott-card-quality" th:text="${video.videoQuality}">FHD</span>
+                    </div>
+                </a>
+                <div class="ott-card-body">
+                    <h3 class="ott-card-title" th:text="${video.title}">제목</h3>
+                    <div class="ott-card-meta" style="justify-content:space-between;">
+                        <span th:text="${video.genre} + ' · ' + ${video.duration} + '분'">장르</span>
+                        <button type="button" class="ott-btn ott-btn-danger remove-watchlist-btn"
+                                style="padding:3px 10px; font-size:0.75rem;"
+                                th:data-token="${@idCipher.encryptId(video.videoId)}">삭제</button>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    </section>
+
+    <section class="ott-section">
+        <div class="ott-section-header">
+            <h2 class="ott-section-title">&#10084; 좋아요 표시한 콘텐츠</h2>
+        </div>
+
+        <div th:if="${likedVideos == null or likedVideos.isEmpty()}" class="ott-panel" style="text-align:center; padding:40px;">
+            <p style="color:var(--text-secondary); margin:0;">좋아요를 누른 콘텐츠가 없습니다.</p>
+        </div>
+
+        <div th:if="${likedVideos != null and !likedVideos.isEmpty()}" class="ott-grid">
+            <a th:each="video : ${likedVideos}"
+               href="#"
+               th:data-token="${@idCipher.encryptId(video.videoId)}"
+               onclick="return ottPost('/user/video/watch', {token: this.dataset.token})"
+               class="ott-card">
+                <div class="ott-card-thumb">
+                    <img th:src="@{/media/thumbnail/{f}(f=${video.thumbnail_url})}" alt="">
+                    <div class="ott-card-overlay">
+                        <div class="ott-play-circle">&#9654;</div>
+                    </div>
+                    <span class="ott-card-quality" th:text="${video.videoQuality}">FHD</span>
+                </div>
+                <div class="ott-card-body">
+                    <h3 class="ott-card-title" th:text="${video.title}">제목</h3>
+                    <div class="ott-card-meta">
+                        <span th:text="${video.genre}">장르</span>
+                        <span>&middot;</span>
+                        <span th:text="${video.duration + '분'}">120분</span>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </section>
 </div>
+
+<th:block layout:fragment="script">
+    <script>
+        document.querySelectorAll('.remove-watchlist-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+                const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+                fetch('/api/watchlist/toggle', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded', [csrfHeader]: csrfToken},
+                    body: new URLSearchParams({token: btn.dataset.token})
+                }).then(() => location.reload());
+            });
+        });
+    </script>
+</th:block>
 </body>
 </html>
