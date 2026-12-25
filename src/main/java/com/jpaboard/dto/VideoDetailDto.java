@@ -14,11 +14,22 @@ public class VideoDetailDto {
     private String title;
     private String videoUrl;
     private String subtitleFilePath;
-    private Date releaseDate;   // 추가
-    private String ageRating;   // 추가
-    private String genre;       // 추가
-    private String language;    // 추가
-    private String description; // 추가
+    private String thumbnailUrl;
+    private Date releaseDate;
+    private Integer duration;
+    private String ageRating;
+    private String genre;
+    private String language;
+    private String description;
+    private String director;
+    private String castMembers;
+    private String videoQuality;
+    private String contentType;
+    private Long viewCount;
     private Long likeCount;
     private Integer isLikedByUser;
+    private Boolean isInWatchlist;
+    private Double averageRating;
+    private Long reviewCount;
+    private Long lastPositionSeconds;
 }
