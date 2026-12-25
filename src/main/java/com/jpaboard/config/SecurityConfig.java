@@ -11,7 +11,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * Spring Security 전역 보안 설정
@@ -34,13 +36,21 @@ public class SecurityConfig {
     }
 
     @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   PrincipalOauth2Service principalOauth2Service) throws Exception {
+                                                   PrincipalOauth2Service principalOauth2Service,
+                                                   SessionSecurityFilter sessionSecurityFilter) throws Exception {
         return http
+                .addFilterAfter(sessionSecurityFilter, SecurityContextHolderFilter.class)
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.sameOrigin())
                         .contentTypeOptions(cto -> {})
                         .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=()"))
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
                                 "default-src 'self'; " +
                                 "script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net https://cdn.plyr.io; " +
@@ -56,8 +66,9 @@ public class SecurityConfig {
                         ))
                 )
                 .sessionManagement(session -> session
-                        .sessionFixation(fix -> fix.migrateSession())
-                        .maximumSessions(3)
+                        .sessionFixation(fix -> fix.newSession())
+                        .maximumSessions(1)
+                        .expiredUrl("/members/login?expired=true")
                 )
                 .authorizeHttpRequests(auth -> auth
                         // Static resources & health check
@@ -112,7 +123,8 @@ public class SecurityConfig {
                         .logoutUrl("/members/logout")
                         .logoutSuccessUrl("/")
                         .invalidateHttpSession(true)
-                        .deleteCookies("JSESSIONID")
+                        .clearAuthentication(true)
+                        .deleteCookies("NOVA_SID", "JSESSIONID")
                 )
                 .build();
     }
